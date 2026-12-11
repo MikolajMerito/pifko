@@ -1,14 +1,86 @@
+import cors from "cors"
 import express from "express"
 
-// Builds the Express app without listening, so tests can mount it on a random
-// port. Routes are added here, one at a time.
-export function createApp() {
+import { createRequireUser } from "./auth.js"
+import { COLLECTION } from "./clients.js"
+import { toItem } from "./points.js"
+import { fetchPopular } from "./popular.js"
+import { dropRated, ratedItemIds, splitInteractions } from "./recommend.js"
+
+const MAX_LIMIT = 50
+
+// limit is optional but must be a small positive integer; anything else is a 400
+// instead of a surprise inside Qdrant.
+function readLimit(raw) {
+  if (raw === undefined) return 10
+  const value = Number(raw)
+  return Number.isInteger(value) && value >= 1 && value <= MAX_LIMIT ? value : null
+}
+
+export function createApp({ supabase, qdrant }) {
   const app = express()
 
+  // Native fetch has no CORS concept; this only matters for Expo web and for
+  // testing the API from a browser during the demo.
+  app.use(cors())
   app.use(express.json())
 
   app.get("/health", (req, res) => {
     res.json({ ok: true })
+  })
+
+  app.get("/recommendations", createRequireUser(supabase), async (req, res, next) => {
+    try {
+      const limit = readLimit(req.query.limit)
+      if (limit === null) {
+        res.status(400).json({ error: "invalid_limit" })
+        return
+      }
+
+      const { data: rated, error } = await supabase
+        .from("interactions")
+        .select("item_id, value")
+        .eq("user_id", req.user.id)
+      if (error) {
+        res.status(500).json({ error: "ratings_unavailable" })
+        return
+      }
+
+      const { positive, negative } = splitInteractions(rated ?? [])
+      const ratedIds = ratedItemIds(rated ?? [])
+
+      if (positive.length === 0) {
+        // Cold start: nothing to recommend from, so show the most liked items.
+        res.json({ source: "popular", items: await fetchPopular(supabase, ratedIds, limit) })
+        return
+      }
+
+      const category = req.query.category === undefined ? null : String(req.query.category)
+
+      const result = await qdrant.query(COLLECTION, {
+        query: { recommend: { positive, negative, strategy: "average_vector" } },
+        filter: {
+          // Defence in depth: already rated items never come back.
+          must_not: [{ has_id: [...ratedIds] }],
+          ...(category ? { must: [{ key: "category", match: { value: category } }] } : {}),
+        },
+        limit,
+        with_payload: true,
+      })
+
+      res.json({ source: "qdrant", items: dropRated(result.points, ratedIds).map(toItem) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  app.use((req, res) => {
+    res.status(404).json({ error: "not_found" })
+  })
+
+  app.use((error, req, res, next) => {
+    console.error(error)
+    res.status(500).json({ error: "internal" })
   })
 
   return app

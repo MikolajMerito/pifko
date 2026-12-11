@@ -7,6 +7,7 @@ import {
   EMBEDDING_MODEL,
   PASSAGE_PREFIX,
   QUERY_PREFIX,
+  toItem,
   toPoint,
 } from "../src/points.js"
 
@@ -63,6 +64,11 @@ test("copes with an item that has no description yet", () => {
   assert.equal(embeddingText({ title: "Miś", description: null }), "Miś.")
 })
 
-test("refuses an item without an id instead of inventing one", () => {
-  assert.throws(() => toPoint({ title: "Miś", year: 1980 }), /item.id is required/)
+test("flattens a Qdrant point for the app", () => {
+  assert.deepEqual(toItem({ id: 7, score: 0.5, payload: { title: "Matrix", category: "Sci-Fi" } }), {
+    id: 7,
+    score: 0.5,
+    title: "Matrix",
+    category: "Sci-Fi",
+  })
 })

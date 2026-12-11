@@ -5,7 +5,8 @@ import test from "node:test"
 import { createApp } from "../src/app.js"
 
 async function start(t) {
-  const server = createApp().listen(0, "127.0.0.1")
+  // The health route needs no services, so empty stubs are enough.
+  const server = createApp({ supabase: {}, qdrant: {} }).listen(0, "127.0.0.1")
   t.after(() => server.close())
   await once(server, "listening")
   return `http://127.0.0.1:${server.address().port}`

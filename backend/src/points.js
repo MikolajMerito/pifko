@@ -14,6 +14,11 @@ export function embeddingText({ title, description }) {
   return body ? `${title}. ${body}` : `${title}.`
 }
 
+// Qdrant point -> the shape the app renders.
+export function toItem(point) {
+  return { id: point.id, score: point.score, ...point.payload }
+}
+
 // Qdrant point id is items.id, never a separate mapping.
 export function toPoint(item) {
   if (item?.id === undefined || item?.id === null) {
