@@ -11,20 +11,32 @@ function fakeSupabase({ user = USER, rated = [], likes = [], items = [], ratings
   return {
     auth: { getUser: async () => ({ data: { user }, error: null }) },
     from(table) {
+      if (table === "items") {
+        // Mirrors the PostgREST builder: eq() narrows, order() resolves.
+        return {
+          select() {
+            let filtered = items
+            const builder = {
+              eq(column, value) {
+                if (column === "category") {
+                  filtered = filtered.filter((item) => item.category === value)
+                }
+                return builder
+              },
+              order: async () => ({ data: filtered, error: null }),
+            }
+            return builder
+          },
+        }
+      }
       return {
         select() {
           return {
             async eq(column) {
               if (ratingsError) return { data: null, error: ratingsError }
-              if (table === "interactions" && column === "user_id") return { data: rated, error: null }
-              if (table === "interactions" && column === "value") return { data: likes, error: null }
+              if (column === "user_id") return { data: rated, error: null }
+              if (column === "value") return { data: likes, error: null }
               return { data: [], error: null }
-            },
-            order() {
-              return { limit: async () => ({ data: items, error: null }) }
-            },
-            async in() {
-              return { data: items, error: null }
             },
           }
         },
@@ -158,4 +170,42 @@ test("turns a Qdrant failure into a 500 instead of a hanging request", async (t)
 
   assert.equal(response.status, 500)
   assert.deepEqual(await response.json(), { error: "internal" })
+})
+
+test("cold start never returns an item the user disliked", async (t) => {
+  const qdrant = fakeQdrant(POINTS)
+  const supabase = fakeSupabase({
+    rated: [{ item_id: 1, value: -1 }],
+    likes: [],
+    items: [
+      { id: 1, title: "Miś" },
+      { id: 2, title: "Matrix" },
+    ],
+  })
+  const base = await start(t, { supabase, qdrant })
+
+  const response = await fetch(`${base}/recommendations`, { headers: AUTH })
+  const body = await response.json()
+
+  assert.equal(body.source, "popular")
+  assert.deepEqual(body.items.map((item) => item.id), [2])
+  assert.equal(qdrant.calls.length, 0)
+})
+
+test("cold start honours the category filter", async (t) => {
+  const supabase = fakeSupabase({
+    rated: [],
+    likes: [{ item_id: 2 }],
+    items: [
+      { id: 1, title: "Matrix", category: "Sci-Fi" },
+      { id: 2, title: "Lśnienie", category: "Horror" },
+    ],
+  })
+  const base = await start(t, { supabase, qdrant: fakeQdrant(POINTS) })
+
+  const response = await fetch(`${base}/recommendations?category=Sci-Fi`, { headers: AUTH })
+  const body = await response.json()
+
+  assert.equal(body.source, "popular")
+  assert.deepEqual(body.items.map((item) => item.id), [1])
 })

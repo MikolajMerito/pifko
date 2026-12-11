@@ -48,14 +48,17 @@ export function createApp({ supabase, qdrant }) {
 
       const { positive, negative } = splitInteractions(rated ?? [])
       const ratedIds = ratedItemIds(rated ?? [])
+      const category = req.query.category === undefined ? null : String(req.query.category)
 
       if (positive.length === 0) {
-        // Cold start: nothing to recommend from, so show the most liked items.
-        res.json({ source: "popular", items: await fetchPopular(supabase, ratedIds, limit) })
+        // Cold start: nothing to recommend from, so show the most liked items,
+        // still honouring the category filter and the user's own ratings.
+        res.json({
+          source: "popular",
+          items: await fetchPopular(supabase, ratedIds, limit, category),
+        })
         return
       }
-
-      const category = req.query.category === undefined ? null : String(req.query.category)
 
       const result = await qdrant.query(COLLECTION, {
         query: { recommend: { positive, negative, strategy: "average_vector" } },
