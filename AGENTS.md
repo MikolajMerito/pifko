@@ -20,6 +20,7 @@ Run everything from the repository root.
 | `npm --prefix backend run sync` | Copies `items` from Supabase into Qdrant (writes to the shared cluster) | A person, or you after asking |
 | `npm --prefix backend run db:check` | Read-only check that the live schema matches the migrations | You, after a migration is applied |
 | `npm --prefix backend run check` | Syntax check of the backend | You |
+| `npm --prefix backend test` | Backend unit and route tests (`node --test`) | You |
 | `npm --prefix app run typecheck` | `tsc --noEmit` for the app | You |
 | `npm --prefix app run lint` | `expo lint` for the app | You |
 | `npx expo start` (inside `app/`) | Dev server and QR code for Expo Go | A person |
