@@ -1,0 +1,18 @@
+node_modules/
+
+# Secrets: only the .env.example files are committed
+.env
+.env.*
+!.env.example
+
+# Expo
+.expo/
+dist/
+web-build/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+*.log
+.DS_Store
