@@ -25,6 +25,10 @@
 
 Run it after applying a migration, and whenever the app behaves as if a table or policy is missing.
 
+TLS certificates are verified by default. If the check fails with a certificate error, either point `SUPABASE_DB_CA` at the pooler CA certificate, or set `DB_SSL_NO_VERIFY=1` for local development only — the script prints a warning when verification is skipped.
+
+`db:check` compares more than table names: required columns, RLS being enabled, the expected policies, and the ownership predicates inside them. An extra anonymous policy on `interactions` is a failure, not a note.
+
 ## Team rules
 
 - Never commit `.env` files or paste keys into chat. Share them privately.

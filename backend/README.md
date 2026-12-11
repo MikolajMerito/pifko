@@ -88,8 +88,7 @@ Behaviour:
 - The user has at least one like → `source: "qdrant"`. Likes become `positive`,
   dislikes become `negative`, strategy `average_vector`. Already rated ids are
   excluded twice: in the Qdrant filter and in `dropRated()`.
-- The user has no likes → `source: "popular"`: most liked items they have not
-  rated, or the first catalog rows if nobody liked anything yet.
+- The user has no likes → `source: "popular"`: items they have not rated, most liked first, honouring `category`. Items nobody liked fill the rest of the list, so the fallback never returns something the user disliked.
 - Any other failure → `500` with `internal`.
 
 ### `GET /items/:id/similar` and `GET /search?q=`
@@ -116,8 +115,11 @@ The fakes are deliberately small: they mimic only the calls the code makes.
 ## Database and seeds
 
 Migrations live in `supabase/migrations/` and are applied by a person through
-the SQL Editor, in filename order. They are idempotent, so re-running is safe.
-Seeds use `on conflict (title, year) do nothing`.
+the SQL Editor, in filename order, **once**. Seeds are idempotent
+(`on conflict (title, year) do nothing`), but the schema migrations are not
+re-runnable: the rename in `...0003` would fail a second time, and the first
+seed file still refers to the column that migration renames. On a fresh
+database, run the whole chain in order.
 
 Current chain:
 

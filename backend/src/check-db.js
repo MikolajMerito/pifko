@@ -1,4 +1,5 @@
 import { Client } from "pg"
+import { readFile } from "node:fs/promises"
 
 import { auditSchema, REQUIRED_TABLES } from "./db-checks.js"
 
@@ -20,7 +21,7 @@ const TABLES_SQL = `
 `
 
 const POLICIES_SQL = `
-  select tablename, policyname, cmd, array_to_string(roles, ',') as roles
+  select tablename, policyname, cmd, array_to_string(roles, ',') as roles, qual, with_check
   from pg_policies
   where schemaname = 'public'
   order by tablename, policyname
@@ -33,7 +34,22 @@ const COLUMNS_SQL = `
   order by table_name, ordinal_position
 `
 
-const client = new Client({ connectionString: url, ssl: { rejectUnauthorized: false } })
+// Verify the server certificate by default: this connection carries the
+// database password. Two documented ways out, never a silent downgrade:
+//   SUPABASE_DB_CA=/path/to/ca.crt  trust the pooler's CA
+//   DB_SSL_NO_VERIFY=1              local development only, prints a warning
+const caPath = process.env.SUPABASE_DB_CA
+const ca = caPath ? await readFile(caPath, "utf8") : undefined
+const skipVerify = process.env.DB_SSL_NO_VERIFY === "1"
+
+if (skipVerify) {
+  console.warn("warning: DB_SSL_NO_VERIFY=1, the server certificate is NOT verified")
+}
+
+const client = new Client({
+  connectionString: url,
+  ssl: { rejectUnauthorized: !skipVerify, ...(ca ? { ca } : {}) },
+})
 
 try {
   await client.connect()
@@ -72,6 +88,12 @@ try {
   }
 } catch (error) {
   console.error(`Could not check the database: ${error.message}`)
+  if (/certificate/i.test(error.message)) {
+    console.error(
+      "TLS verification failed. Set SUPABASE_DB_CA to the pooler CA certificate, " +
+        "or DB_SSL_NO_VERIFY=1 for local development only.",
+    )
+  }
   process.exitCode = 1
 } finally {
   await client.end().catch(() => {})
