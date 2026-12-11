@@ -1,0 +1,48 @@
+-- Seed catalog: 40 films across genres, with short original descriptions.
+-- The overview is the text Qdrant embeds, so it stays thematic (mood, genre,
+-- conflict) rather than a plot summary. Safe to run twice: rows are matched on
+-- (title, year) and skipped when they already exist.
+
+insert into public.items (title, year, overview)
+values
+  ('Incepcja', 2010, 'Złodziej myśli wkracza do snów, by zaszczepić w umyśle cudzą ideę. Labiryntowa opowieść o tym, gdzie kończy się pamięć, a zaczyna rzeczywistość.'),
+  ('Matrix', 1999, 'Programista odkrywa, że świat wokół niego jest symulacją. Film o wolności, wyborze i koszcie przebudzenia.'),
+  ('Interstellar', 2014, 'Grupa astronautów szuka nowego domu dla ludzkości poza umierającą Ziemią. Historia o czasie, grawitacji i miłości, która przekracza odległości.'),
+  ('Nowy początek', 2016, 'Lingwistka próbuje porozumieć się z przybyszami z kosmosu. Kameralne science fiction o języku jako kluczu do zrozumienia obcych i siebie.'),
+  ('Łowca androidów', 1982, 'Detektyw tropi w futurystycznym Los Angeles zbiegłe replikanty. Deszczowy neo-noir o tym, co znaczy być człowiekiem.'),
+  ('Blade Runner 2049', 2017, 'Młody łowca androidów trafia na ślad tajemnicy sprzed lat. Wizualnie oszałamiająca opowieść o tożsamości i pamięci.'),
+  ('La La Land', 2016, 'Pianista i aspirująca aktorka próbują połączyć marzenia z miłością w Los Angeles. Musical o ambicji, tęsknocie i kompromisach.'),
+  ('Ojciec chrzestny', 1972, 'Patriarcha mafijnej rodziny przekazuje władzę synowi. Saga o lojalności, rodzinie i cenie, jaką płaci się za wpływy.'),
+  ('Chłopcy z ferajny', 1990, 'Młody chłopak dorasta wśród nowojorskich gangsterów. Energia, humor i brutalność świata, w którym przynależność jest wszystkim.'),
+  ('Pulp Fiction', 1994, 'Kilka przeplatających się historii z półświatka Los Angeles. Dialogi, absurd i przemoc w nielinearnej opowieści o przypadkach.'),
+  ('Siedem', 1995, 'Dwóch śledczych tropi mordercę, który karze za siedem grzechów głównych. Mroczny thriller o moralności i nieuniknionym końcu.'),
+  ('Milczenie owiec', 1991, 'Młoda agentka prosi o pomoc uwięzionego kanibala, by schwytać innego mordercę. Psychologiczny thriller o strachu i manipulacji.'),
+  ('Memento', 2000, 'Mężczyzna bez pamięci krótkotrwałej szuka mordercy żony, notując wszystko na zdjęciach. Zagadka opowiedziana od końca.'),
+  ('Parasite', 2019, 'Biedna rodzina stopniowo przenika do domu bogatych. Gorzka satyra o klasach, maskach i tym, co kryje się w piwnicy.'),
+  ('Skazani na Shawshank', 1994, 'Niesłusznie skazany bankier buduje życie w więzieniu. Opowieść o nadziei, przyjaźni i cierpliwości.'),
+  ('Zielona mila', 1999, 'Strażnik więzienny poznaje skazańca obdarzonego niezwykłym darem. Wzruszająca historia o dobru i niesprawiedliwości.'),
+  ('Forrest Gump', 1994, 'Prostoduszny człowiek przypadkiem uczestniczy w najważniejszych wydarzeniach XX wieku. Ciepła opowieść o miłości i prostocie.'),
+  ('Lista Schindlera', 1993, 'Niemiecki przedsiębiorca ratuje żydowskich pracowników przed Zagładą. Wstrząsający dramat o człowieczeństwie w czasach zbrodni.'),
+  ('Pianista', 2002, 'Warszawski pianista walczy o przetrwanie w getcie i ruinach miasta. Intymny dramat o przetrwaniu i muzyce.'),
+  ('Trzy billboardy za Ebbing, Missouri', 2017, 'Matka zamordowanej dziewczyny wynajmuje billboardy przeciw lokalnej policji. Gorzki dramat o żałobie, gniewie i przebaczeniu.'),
+  ('Whiplash', 2014, 'Ambitny perkusista trafia pod skrzydła bezwzględnego nauczyciela. Historia o perfekcji, obsesji i cenie talentu.'),
+  ('Szeregowiec Ryan', 1998, 'Oddział rusza za linie wroga, by odnaleźć ostatniego z braci. Film wojenny o obowiązku i kosztach rozkazów.'),
+  ('Czas apokalipsy', 1979, 'Kapitan płynie w głąb dżungli, by odnaleźć zbuntowanego pułkownika. Hipnotyzująca opowieść o wojnie i szaleństwie.'),
+  ('Gladiator', 2000, 'Zdradzony generał zostaje gladiatorem i szuka zemsty. Epicka historia o honorze i odwadze.'),
+  ('Waleczne serce', 1995, 'Szkocki rycerz staje na czele buntu przeciw angielskiej koronie. Dramat o wolności i poświęceniu.'),
+  ('Władca Pierścieni: Drużyna Pierścienia', 2001, 'Młody hobbit wyrusza z misją zniszczenia pierścienia. Początek epickiej fantasy o przyjaźni i przeznaczeniu.'),
+  ('Władca Pierścieni: Dwie wieże', 2002, 'Drużyna rozdzielona przez los walczy o przetrwanie. Mroczniejsza część sagi o lojalności i nadziei.'),
+  ('Władca Pierścieni: Powrót króla', 2003, 'Ostatnia bitwa o Śródziemie zbliża się. Finał sagi o poświęceniu i powrocie do domu.'),
+  ('Harry Potter i Kamień Filozoficzny', 2001, 'Chłopiec dowiaduje się, że jest czarodziejem, i trafia do szkoły magii. Początek przygody o przyjaźni i odkrywaniu siebie.'),
+  ('Gwiezdne wojny: Nowa nadzieja', 1977, 'Młody farmer dołącza do rebelii przeciw imperium. Kosmiczna baśń o dobru, odwadze i przeznaczeniu.'),
+  ('Toy Story', 1995, 'Zabawki ożywają, gdy ludzie nie patrzą. Animacja o przyjaźni, zazdrości i potrzebie bycia ważnym.'),
+  ('Shrek', 2001, 'Ogr i gadający osioł ruszają ratować księżniczkę. Zabawna baśń o tym, że pozory mylą.'),
+  ('Król lew', 1994, 'Młody lew musi odzyskać tron po śmierci ojca. Wzruszająca animacja o odpowiedzialności i dojrzewaniu.'),
+  ('Spirited Away: W krainie bogów', 2001, 'Dziewczynka trafia do świata duchów i musi odzyskać rodziców. Oniryczna animacja o odwadze i dorastaniu.'),
+  ('Spider-Man: Uniwersum', 2018, 'Nastoletni Miles Morales odkrywa moc i spotyka innych superbohaterów. Rozpędzona animacja o własnej drodze i zaufaniu.'),
+  ('Kac Vegas', 2009, 'Kawalerski wyjazd zamienia się w zagadkę zaginionego pana młodego. Zwariowana komedia o tym, co się dzieje po nieprzytomnej nocy.'),
+  ('Miś', 1980, 'Dyrektor klubu sportowego próbuje zdobyć dewizy i uwieść trenerkę. Absurdalna komedia z PRL-u o sprycie i miłości.'),
+  ('Lśnienie', 1980, 'Rodzina obejmuje posadę dozorcy w odciętym od świata hotelu. Narastający horror o izolacji i obłędzie.'),
+  ('Obecność', 2013, 'Badacze zjawisk paranormalnych trafiają do nawiedzonego domu. Horror o strachu, wierze i rodzinie.'),
+  ('Zimna wojna', 2018, 'Muzycy wikłają się w burzliwy romans w czasach zimnej wojny. Czarno-biały dramat o miłości i polityce.')
+on conflict (title, year) do nothing;
