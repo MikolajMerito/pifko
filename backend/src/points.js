@@ -4,10 +4,13 @@ export const EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
 export const EMBEDDING_DIMENSIONS = 384
 
 // E5 models were trained with "passage: " on documents and "query: " on
-// searches. We only ever embed documents (recommend queries reuse stored
-// vectors), so the passage prefix lives here and nowhere else.
-export function embeddingText({ title, overview }) {
-  const body = String(overview ?? "").trim()
+// searches. Document text is composed here; query text is composed in the
+// search route, which is the only other place a prefix belongs.
+export const PASSAGE_PREFIX = "passage: "
+export const QUERY_PREFIX = "query: "
+
+export function embeddingText({ title, description }) {
+  const body = String(description ?? "").trim()
   return body ? `${title}. ${body}` : `${title}.`
 }
 
@@ -20,7 +23,7 @@ export function toPoint(item) {
   return {
     id: item.id,
     vector: {
-      text: `passage: ${embeddingText(item)}`,
+      text: `${PASSAGE_PREFIX}${embeddingText(item)}`,
       model: EMBEDDING_MODEL,
     },
     // Inference input is not stored by Qdrant, so the payload carries what the
@@ -28,7 +31,9 @@ export function toPoint(item) {
     payload: {
       title: item.title,
       year: item.year,
-      overview: item.overview,
+      description: item.description,
+      category: item.category,
+      image_url: item.image_url ?? null,
     },
   }
 }

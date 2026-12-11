@@ -7,7 +7,7 @@ A mobile app that recommends items (for example films) based on what the user li
 - `app/`: React Native with Expo (TypeScript), opened in Expo Go. Talks to Supabase directly for login, the catalog and ratings, and to the backend for recommendations.
 - `backend/`: Express (plain JavaScript, ES modules, Node 22). Checks the user's Supabase token, reads ratings from Supabase, queries Qdrant, returns JSON.
 - Supabase: Postgres and Auth, the source of truth. Tables `items` and `interactions` (`value` 1 = like, -1 = dislike), protected by RLS.
-- Qdrant Cloud: collection `items`, one point per item with the same ID as `items.id`, 384-dimension vectors, Cosine distance. Vectors come from Qdrant Cloud Inference (model constant in `backend/src/clients.js`).
+- Qdrant Cloud: collection `items`, one point per item with the same ID as `items.id`, 384-dimension vectors, Cosine distance. Vectors come from Qdrant Cloud Inference (model and dimension constants in `backend/src/points.js`).
 - Recommendations: Qdrant `query` with `recommend: { positive: liked IDs, negative: disliked IDs }`. A user with no likes gets the most liked items (cold start).
 
 ## Commands

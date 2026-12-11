@@ -17,7 +17,7 @@
 
 ## Verify the database
 
-`npm --prefix backend run db:check` is read-only. It connects with `SUPABASE_DB_URL`, compares the live project with `supabase/migrations/` (both tables exist, RLS is enabled, the expected policies are present) and prints the row counts.
+`npm --prefix backend run db:check` is read-only. It connects with `SUPABASE_DB_URL`, compares the live project with `supabase/migrations/` (both tables exist, the required columns are present, RLS is enabled, the expected policies are present) and prints the row counts.
 
 - Exit code `0`: the project matches the migrations.
 - Exit code `1`: the listed problems are what the migrations promise but the project lacks.

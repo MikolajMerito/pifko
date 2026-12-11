@@ -4,8 +4,14 @@
 // Row shapes (kept as strings so the function stays easy to test):
 //   tables:   { tablename, rowsecurity }
 //   policies: { tablename, policyname, cmd, roles }   // roles: "anon,authenticated"
+//   columns:  { tablename, columnname }
 
 export const REQUIRED_TABLES = ["items", "interactions"];
+
+export const EXPECTED_COLUMNS = {
+  items: ["id", "title", "year", "description", "category"],
+  interactions: ["user_id", "item_id", "value"],
+};
 
 export const EXPECTED_POLICIES = {
   items: [{ cmd: "SELECT", roles: ["anon", "authenticated"] }],
@@ -31,7 +37,7 @@ function sameRoles(actual, expected) {
   return a.length === b.length && a.every((role, index) => role === b[index]);
 }
 
-export function auditSchema({ tables = [], policies = [] } = {}) {
+export function auditSchema({ tables = [], policies = [], columns = [] } = {}) {
   const problems = [];
   const notes = [];
 
@@ -42,6 +48,20 @@ export function auditSchema({ tables = [], policies = [] } = {}) {
     } else if (!table.rowsecurity) {
       problems.push(`RLS is disabled on public.${name}`);
     }
+  }
+
+  for (const [name, expected] of Object.entries(EXPECTED_COLUMNS)) {
+    const present = new Set(
+      columns.filter((row) => row.tablename === name).map((row) => row.columnname),
+    );
+    if (present.size === 0) continue; // table is already reported as missing
+    for (const column of expected) {
+      if (!present.has(column)) problems.push(`public.${name} has no column ${column}`);
+    }
+  }
+
+  if (columns.some((row) => row.tablename === "items" && row.columnname === "overview")) {
+    notes.push("public.items.overview still exists: the rename to description did not run");
   }
 
   for (const [name, expected] of Object.entries(EXPECTED_POLICIES)) {
