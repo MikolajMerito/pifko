@@ -9,7 +9,7 @@
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node --env-file=.env src/server.js",
     "db:check": "node --env-file-if-exists=.env src/check-db.js",
-    "check": "node --check src/db-checks.js && node --check src/check-db.js && node --check src/app.js && node --check src/server.js && node --check src/recommend.js",
+    "check": "node --check src/db-checks.js && node --check src/check-db.js && node --check src/app.js && node --check src/server.js && node --check src/recommend.js && node --check src/points.js",
     "test": "node --test"
   },
   "dependencies": {
