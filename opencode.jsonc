@@ -24,6 +24,7 @@
     { "action": "shell", "resource": "git diff *", "effect": "allow" },
     { "action": "shell", "resource": "git log *", "effect": "allow" },
     { "action": "shell", "resource": "npm --prefix backend run check *", "effect": "allow" },
+    { "action": "shell", "resource": "npm --prefix backend run db:check *", "effect": "allow" },
     { "action": "shell", "resource": "npm --prefix backend test *", "effect": "allow" },
     { "action": "shell", "resource": "npm --prefix app run typecheck *", "effect": "allow" },
     { "action": "shell", "resource": "npm --prefix app run lint *", "effect": "allow" },

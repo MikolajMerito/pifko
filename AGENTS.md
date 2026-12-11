@@ -18,6 +18,7 @@ Run everything from the repository root.
 | --- | --- | --- |
 | `npm --prefix backend run dev` | Starts the API on port 3000 | A person |
 | `npm --prefix backend run sync` | Copies `items` from Supabase into Qdrant (writes to the shared cluster) | A person, or you after asking |
+| `npm --prefix backend run db:check` | Read-only check that the live schema matches the migrations | You, after a migration is applied |
 | `npm --prefix backend run check` | Syntax check of the backend | You |
 | `npm --prefix app run typecheck` | `tsc --noEmit` for the app | You |
 | `npm --prefix app run lint` | `expo lint` for the app | You |
@@ -40,4 +41,5 @@ Never start long-running servers yourself (`expo start`, `npm run dev`). Ask the
 
 - Supabase MCP (read-only, this project only): list tables, run read-only SQL, check security advisors (missing RLS), generate TypeScript types.
 - `qdrant_info`: point count, vector settings and sample payloads of a Qdrant collection. Use it when recommendations are empty or look wrong.
+- `db:check`: read-only comparison of the live schema with `supabase/migrations/`. Use it after a migration is applied; it never writes.
 - `review` agent: read-only review of changes before they are merged.
