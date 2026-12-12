@@ -29,6 +29,38 @@ TLS certificates are verified by default. If the check fails with a certificate 
 
 `db:check` compares more than table names: required columns, RLS being enabled, the expected policies, and the ownership predicates inside them. An extra anonymous policy on `interactions` is a failure, not a note.
 
+## Moving to another machine
+
+The project is a git repository, so GitHub is the easiest way to move it. A USB
+stick works too; just do not copy `node_modules/`, `.expo/` or `dist/` — they are
+rebuilt by `npm install`.
+
+Supabase and Qdrant are cloud services, so **no data export is needed**: the
+schema is in `supabase/migrations/`, the catalog is in the seed files, and the
+Qdrant collection is already synced (100 points).
+
+`.env` files are gitignored on purpose and must travel separately, through a
+private channel, never in the repository.
+
+On the new machine (Arch or Windows, the commands are the same):
+
+1. Install Node.js 22 LTS and Git.
+2. Clone the repository, or copy it from the USB stick.
+3. `npm --prefix backend install` (and `npm --prefix app install` once `app/` exists).
+4. Copy `backend/.env.example` to `backend/.env` and `app/.env.example` to `app/.env`, then fill in the values from your private copy.
+5. Check it: `npm --prefix backend run check`, `npm --prefix backend test`, `npm --prefix backend run db:check`.
+6. Start the API with `npm --prefix backend run dev` and Expo with `npx expo start` inside `app/`.
+
+Only `app/.env` differs between machines: `EXPO_PUBLIC_API_URL` must be the LAN
+IP of the machine running the backend. `backend/.env` is identical everywhere.
+
+On Windows, use PowerShell — no WSL needed. Allow Node.js through the firewall
+on the Private network profile, otherwise the phone cannot reach ports 3000 and
+8081, and keep the clone path short (`C:\dev\recapp`).
+
+Do not run `npm --prefix backend run sync` on the new machine unless the catalog
+changed: the Qdrant collection is shared and already populated.
+
 ## Team rules
 
 - Never commit `.env` files or paste keys into chat. Share them privately.
