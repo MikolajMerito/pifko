@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { listingToPoint } from "../src/listing-points.js"
+import { EMBEDDING_DIMENSIONS } from "../src/points.js"
 
 const LISTING = {
   id: 12,
@@ -18,6 +19,10 @@ const LISTING = {
 
 test("uses listings.id as the Qdrant point id", () => {
   assert.equal(listingToPoint(LISTING).id, 12)
+})
+
+test("the model has the dimension the collection expects", () => {
+  assert.equal(EMBEDDING_DIMENSIONS, 384)
 })
 
 test("embeds the title and description with the passage prefix", () => {

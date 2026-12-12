@@ -1,5 +1,5 @@
 {
-  "name": "recommendation-app-backend",
+  "name": "sharematch-backend",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,12 +8,11 @@
   "scripts": {
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node --env-file=.env src/server.js",
-    "sync": "node --env-file=.env src/sync.js",
     "sync:listings": "node --env-file=.env src/sync-listings.js",
-    "smoke": "node --env-file=.env scripts/smoke.mjs",
     "seed:listings": "node --env-file=.env scripts/seed-listings.mjs",
+    "catalog:sql": "node scripts/export-catalog-sql.mjs",
     "db:check": "node --env-file-if-exists=.env src/check-db.js",
-    "check": "node --check src/db-checks.js && node --check src/check-db.js && node --check src/app.js && node --check src/server.js && node --check src/recommend.js && node --check src/points.js && node --check src/auth.js && node --check src/clients.js && node --check src/popular.js && node --check src/sync.js && node --check src/sync-listings.js && node --check src/listing-points.js && node --check src/listings.js && node --check src/listing-input.js && node --check src/listing-search.js && node --check src/listing-recommendations.js && node --check src/reservations.js",
+    "check": "node --check src/db-checks.js && node --check src/check-db.js && node --check src/app.js && node --check src/server.js && node --check src/auth.js && node --check src/clients.js && node --check src/collection.js && node --check src/sync-listings.js && node --check src/points.js && node --check src/listing-points.js && node --check src/listings.js && node --check src/listing-input.js && node --check src/listing-search.js && node --check src/listing-recommendations.js && node --check src/reservations.js",
     "test": "node --test"
   },
   "dependencies": {

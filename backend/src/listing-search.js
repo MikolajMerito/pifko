@@ -1,6 +1,5 @@
-import { MODEL } from "./clients.js"
 import { LISTINGS_COLLECTION } from "./listing-points.js"
-import { QUERY_PREFIX } from "./points.js"
+import { EMBEDDING_MODEL, QUERY_PREFIX } from "./points.js"
 
 const COLUMNS =
   "id, owner_id, category_id, type, title, description, price, price_unit, city, status, available_from, available_to"
@@ -28,7 +27,7 @@ export async function searchListings(supabase, qdrant, { q, city, categoryId, ma
   }
 
   const result = await qdrant.query(LISTINGS_COLLECTION, {
-    query: { text: `${QUERY_PREFIX}${q}`, model: MODEL },
+    query: { text: `${QUERY_PREFIX}${q}`, model: EMBEDDING_MODEL },
     filter: buildFilter({ city, categoryId, maxPrice }),
     limit,
     with_payload: true,

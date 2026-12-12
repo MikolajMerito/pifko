@@ -74,11 +74,18 @@ function fakeSupabase({ user = USER, listing = EXISTING } = {}) {
 
 function fakeQdrant(failure = null) {
   const upserts = []
+  const payloads = []
   return {
     upserts,
+    payloads,
     async upsert(collection, body) {
       if (failure) throw failure
       upserts.push({ collection, body })
+      return {}
+    },
+    async setPayload(collection, body) {
+      if (failure) throw failure
+      payloads.push({ collection, body })
       return {}
     },
   }
@@ -194,7 +201,7 @@ test("re-embeds when the description changes", async (t) => {
   assert.match(qdrant.upserts[0].body.points[0].vector.text, /elewacji/)
 })
 
-test("does not re-embed when only the price changes", async (t) => {
+test("updates the payload without re-embedding when only the price changes", async (t) => {
   const qdrant = fakeQdrant()
   const base = await start(t, { qdrant })
 
@@ -206,6 +213,80 @@ test("does not re-embed when only the price changes", async (t) => {
 
   assert.equal(response.status, 200)
   assert.equal(qdrant.upserts.length, 0)
+  assert.equal(qdrant.payloads.length, 1)
+  assert.equal(qdrant.payloads[0].collection, "listings")
+  assert.deepEqual(qdrant.payloads[0].body.points, [7])
+  assert.equal(qdrant.payloads[0].body.payload.price, 55)
+  assert.equal(qdrant.payloads[0].body.payload.status, "available")
+})
+
+test("refreshes the status in the payload when a listing is paused", async (t) => {
+  const qdrant = fakeQdrant()
+  const base = await start(t, { qdrant })
+
+  const response = await fetch(`${base}/listings/7`, {
+    method: "PATCH",
+    headers: { ...AUTH, "content-type": "application/json" },
+    body: JSON.stringify({ status: "unavailable" }),
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(qdrant.upserts.length, 0)
+  assert.equal(qdrant.payloads.length, 1)
+  assert.equal(qdrant.payloads[0].body.payload.status, "unavailable")
+})
+
+test("accepts optional availability dates and rejects a reversed range", async (t) => {
+  const listing = { ...EXISTING, available_to: "2030-07-31" }
+  const base = await start(t, { supabase: fakeSupabase({ listing }) })
+
+  const accepted = await fetch(`${base}/listings/7`, {
+    method: "PATCH",
+    headers: { ...AUTH, "content-type": "application/json" },
+    body: JSON.stringify({ available_from: "2030-07-01" }),
+  })
+  assert.equal(accepted.status, 200)
+
+  const reversed = await fetch(`${base}/listings/7`, {
+    method: "PATCH",
+    headers: { ...AUTH, "content-type": "application/json" },
+    body: JSON.stringify({ available_from: "2030-08-01" }),
+  })
+  const body = await reversed.json()
+  assert.equal(reversed.status, 400)
+  assert.equal(body.error, "invalid_listing")
+  assert.ok(body.problems.includes("available_to must not be before available_from"))
+})
+
+test("rolls the database row back when the payload cannot be written", async (t) => {
+  const qdrant = fakeQdrant(new Error("cluster paused"))
+  const supabase = fakeSupabase()
+  const base = await start(t, { supabase, qdrant })
+
+  const response = await fetch(`${base}/listings/7`, {
+    method: "PATCH",
+    headers: { ...AUTH, "content-type": "application/json" },
+    body: JSON.stringify({ price: 55 }),
+  })
+
+  assert.equal(response.status, 500)
+  // First the edit, then the rollback to the original fields.
+  assert.equal(supabase.state.updated.price, 40)
+})
+
+test("an empty edit changes nothing", async (t) => {
+  const qdrant = fakeQdrant()
+  const base = await start(t, { qdrant })
+
+  const response = await fetch(`${base}/listings/7`, {
+    method: "PATCH",
+    headers: { ...AUTH, "content-type": "application/json" },
+    body: JSON.stringify({}),
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(qdrant.upserts.length, 0)
+  assert.equal(qdrant.payloads.length, 0)
 })
 
 test("rejects a malformed listing id", async (t) => {

@@ -1,18 +1,40 @@
+# Dependencies
 node_modules/
 
-# Secrets: only the .env.example files are committed
+# Environment files: only the examples are committed
 .env
 .env.*
 !.env.example
 
-# Expo
+# Expo and React Native
 .expo/
 dist/
 web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+*.tsbuildinfo
 
 # Supabase CLI local state
 supabase/.temp/
 supabase/.branches/
 
+# Tests and logs
+coverage/
 *.log
+npm-debug.log*
+
+# Editors and operating systems
+.vscode/
+.idea/
 .DS_Store
+Thumbs.db
+
+# Local agent tooling and planning notes: not part of the public project
+.opencode/
+opencode.jsonc
+AGENTS.md
+app_plan.md

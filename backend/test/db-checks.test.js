@@ -5,7 +5,7 @@ import { auditSchema } from "../src/db-checks.js"
 
 const OWN = (column) => `(select auth.uid()) = ${column}`
 
-const TABLES = ["items", "categories", "interactions", "users", "listings", "user_history", "reservations"].map(
+const TABLES = ["categories", "users", "listings", "user_history", "reservations"].map(
   (tablename) => ({
     tablename,
     rowsecurity: true,
@@ -55,13 +55,7 @@ function policiesFor(tablename, { selectRoles, selectQual, ownerColumn = null })
 }
 
 const POLICIES = [
-  ...policiesFor("items", { selectRoles: "anon,authenticated", selectQual: "true" }),
   ...policiesFor("categories", { selectRoles: "anon,authenticated", selectQual: "true" }),
-  ...policiesFor("interactions", {
-    selectRoles: "authenticated",
-    selectQual: OWN("user_id"),
-    ownerColumn: "user_id",
-  }),
   ...policiesFor("users", { selectRoles: "authenticated", selectQual: "true", ownerColumn: "id" }),
   ...policiesFor("listings", {
     selectRoles: "anon,authenticated",
@@ -103,16 +97,8 @@ const POLICIES = [
 ]
 
 const COLUMNS = [
-  ...["id", "title", "year", "description", "category", "image_url", "created_at"].map((columnname) => ({
-    tablename: "items",
-    columnname,
-  })),
   { tablename: "categories", columnname: "id" },
   { tablename: "categories", columnname: "name" },
-  ...["user_id", "item_id", "value", "updated_at"].map((columnname) => ({
-    tablename: "interactions",
-    columnname,
-  })),
   ...["id", "email", "name", "city", "rating"].map((columnname) => ({ tablename: "users", columnname })),
   ...[
     "id",
@@ -157,8 +143,8 @@ test("ignores row, policy and role order", () => {
   const result = auditSchema({
     tables: [...TABLES].reverse(),
     policies: [
-      ...POLICIES.filter((policy) => policy.tablename !== "items"),
-      { ...POLICIES.find((policy) => policy.policyname === "items_read"), roles: "authenticated,anon" },
+      ...POLICIES.filter((policy) => policy.policyname !== "categories_read"),
+      { ...POLICIES.find((policy) => policy.policyname === "categories_read"), roles: "authenticated,anon" },
     ],
     columns: [...COLUMNS].reverse(),
   })
@@ -168,17 +154,15 @@ test("ignores row, policy and role order", () => {
 
 test("reports a missing table and its policies", () => {
   const result = auditSchema({
-    tables: TABLES.filter((table) => table.tablename !== "interactions"),
-    policies: POLICIES.filter((policy) => policy.tablename !== "interactions"),
+    tables: TABLES.filter((table) => table.tablename !== "user_history"),
+    policies: POLICIES.filter((policy) => policy.tablename !== "user_history"),
     columns: COLUMNS,
   })
 
   assert.deepEqual(result.problems, [
-    "public.interactions is missing",
-    "public.interactions has no SELECT policy for authenticated",
-    "public.interactions has no INSERT policy for authenticated",
-    "public.interactions has no UPDATE policy for authenticated",
-    "public.interactions has no DELETE policy for authenticated",
+    "public.user_history is missing",
+    "public.user_history has no SELECT policy for authenticated",
+    "public.user_history has no INSERT policy for authenticated",
   ])
 })
 
@@ -186,44 +170,44 @@ test("reports RLS left disabled", () => {
   const result = auditSchema({
     ...GOOD,
     tables: TABLES.map((table) =>
-      table.tablename === "items" ? { ...table, rowsecurity: false } : table,
+      table.tablename === "listings" ? { ...table, rowsecurity: false } : table,
     ),
   })
 
-  assert.deepEqual(result.problems, ["RLS is disabled on public.items"])
+  assert.deepEqual(result.problems, ["RLS is disabled on public.listings"])
 })
 
 test("reports a policy granted to the wrong role", () => {
-  const result = auditSchema(withPolicy("items_read", { roles: "authenticated" }))
+  const result = auditSchema(withPolicy("categories_read", { roles: "authenticated" }))
 
   assert.deepEqual(result.problems, [
-    "public.items has no SELECT policy for anon, authenticated",
-    "unexpected policy items.items_read (SELECT)",
+    "public.categories has no SELECT policy for anon, authenticated",
+    "unexpected policy categories.categories_read (SELECT)",
   ])
 })
 
 test("reports a missing delete policy", () => {
   const result = auditSchema({
     ...GOOD,
-    policies: POLICIES.filter((policy) => !(policy.tablename === "interactions" && policy.cmd === "DELETE")),
+    policies: POLICIES.filter((policy) => policy.policyname !== "users_delete"),
   })
 
-  assert.deepEqual(result.problems, ["public.interactions has no DELETE policy for authenticated"])
+  assert.deepEqual(result.problems, ["public.users has no DELETE policy for authenticated"])
 })
 
-test("rejects a read policy that exposes every user's ratings", () => {
-  const result = auditSchema(withPolicy("interactions_read", { qual: "true" }))
+test("rejects a read policy that exposes every user's history", () => {
+  const result = auditSchema(withPolicy("user_history_own_read", { qual: "true" }))
 
   assert.deepEqual(result.problems, [
-    "SELECT policy on interactions does not restrict rows to their owner",
+    "SELECT policy on user_history does not restrict rows to their owner",
   ])
 })
 
 test("rejects an insert policy without an ownership check", () => {
-  const result = auditSchema(withPolicy("interactions_insert", { with_check: null }))
+  const result = auditSchema(withPolicy("reservations_own_insert", { with_check: null }))
 
   assert.deepEqual(result.problems, [
-    "INSERT policy on interactions does not check ownership of new rows",
+    "INSERT policy on reservations does not check ownership of new rows",
   ])
 })
 
@@ -233,8 +217,8 @@ test("rejects an extra anonymous policy even when the expected ones exist", () =
     policies: [
       ...POLICIES,
       {
-        tablename: "interactions",
-        policyname: "interactions_anon",
+        tablename: "user_history",
+        policyname: "user_history_anon",
         cmd: "SELECT",
         roles: "anon",
         qual: "true",
@@ -243,7 +227,9 @@ test("rejects an extra anonymous policy even when the expected ones exist", () =
     ],
   })
 
-  assert.deepEqual(result.problems, ["unexpected policy interactions.interactions_anon (SELECT)"])
+  assert.deepEqual(result.problems, [
+    "unexpected policy user_history.user_history_anon (SELECT)",
+  ])
 })
 
 test("rejects a listings write policy that ignores the owner", () => {
@@ -296,26 +282,29 @@ test("treats an empty database as fully missing", () => {
   const result = auditSchema({ tables: [], policies: [] })
 
   assert.equal(result.ok, false)
-  assert.deepEqual(result.problems.slice(0, 2), ["public.items is missing", "public.categories is missing"])
+  assert.deepEqual(result.problems.slice(0, 2), [
+    "public.categories is missing",
+    "public.users is missing",
+  ])
 })
 
 test("reports a required column the migration did not add", () => {
   const result = auditSchema({
     ...GOOD,
-    columns: COLUMNS.filter((column) => column.columnname !== "category"),
+    columns: COLUMNS.filter(
+      (column) => !(column.tablename === "listings" && column.columnname === "available_from"),
+    ),
   })
 
-  assert.deepEqual(result.problems, ["public.items has no column category"])
+  assert.deepEqual(result.problems, ["public.listings has no column available_from"])
 })
 
-test("notes a leftover overview column instead of failing on it", () => {
+test("ignores extra columns from an older project", () => {
   const result = auditSchema({
     ...GOOD,
-    columns: [...COLUMNS, { tablename: "items", columnname: "overview" }],
+    columns: [...COLUMNS, { tablename: "listings", columnname: "legacy_note" }],
   })
 
   assert.equal(result.ok, true)
-  assert.deepEqual(result.notes, [
-    "public.items.overview still exists: the rename to description did not run",
-  ])
+  assert.deepEqual(result.notes, [])
 })

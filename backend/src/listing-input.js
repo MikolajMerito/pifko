@@ -2,6 +2,8 @@
 // CHECK constraints; these messages exist so the app gets a useful 400 instead
 // of a Postgres error.
 
+import { isIsoDate } from "./reservations.js"
+
 const TYPES = new Set(["item", "service"])
 const UNITS = new Set(["day", "hour", "fixed"])
 const STATUSES = new Set(["available", "unavailable", "archived"])
@@ -53,5 +55,29 @@ export function validateListing(body, { partial = false } = {}) {
     else value.status = status
   }
 
+  // Availability is optional; an empty string clears the bound.
+  for (const field of ["available_from", "available_to"]) {
+    if (partial && source[field] === undefined) continue
+    if (source[field] === undefined || source[field] === null || source[field] === "") {
+      value[field] = null
+      continue
+    }
+    const text = String(source[field])
+    if (!isIsoDate(text)) problems.push(`${field} must be a valid date (YYYY-MM-DD)`)
+    else value[field] = text
+  }
+
+  if (value.available_from && value.available_to && value.available_to < value.available_from) {
+    problems.push("available_to must not be before available_from")
+  }
+
   return { problems, value }
+}
+
+// A partial patch may supply only one bound, so compare it with the stored row.
+export function availabilityRangeProblems(existing, patch) {
+  const from = Object.hasOwn(patch, "available_from") ? patch.available_from : existing.available_from
+  const to = Object.hasOwn(patch, "available_to") ? patch.available_to : existing.available_to
+  if (from && to && to < from) return ["available_to must not be before available_from"]
+  return []
 }

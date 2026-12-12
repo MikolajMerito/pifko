@@ -6,23 +6,13 @@
 //   policies: { tablename, policyname, cmd, roles, qual, with_check }
 //   columns:  { tablename, columnname }
 
-// Every table the migrations create. items/interactions belong to the film
-// demo; users/categories/listings are ShareMatch.
+// Every table the migrations create. ShareMatch only: users, categories,
+// listings, user_history and reservations.
 export const TABLE_SPECS = {
-  items: {
-    columns: ["id", "title", "year", "description", "category", "image_url", "created_at"],
-    select: { roles: ["anon", "authenticated"], qual: "public" },
-    ownerColumn: null,
-  },
   categories: {
     columns: ["id", "name"],
     select: { roles: ["anon", "authenticated"], qual: "public" },
     ownerColumn: null,
-  },
-  interactions: {
-    columns: ["user_id", "item_id", "value", "updated_at"],
-    select: { roles: ["authenticated"], qual: "own" },
-    ownerColumn: "user_id",
   },
   users: {
     columns: ["id", "email", "name", "city", "rating"],
@@ -156,10 +146,6 @@ export function auditSchema({ tables = [], policies = [], columns = [] } = {}) {
     for (const column of spec.columns) {
       if (!present.has(column)) problems.push(`public.${name} has no column ${column}`);
     }
-  }
-
-  if (columns.some((row) => row.tablename === "items" && row.columnname === "overview")) {
-    notes.push("public.items.overview still exists: the rename to description did not run");
   }
 
   for (const [name, expected] of Object.entries(EXPECTED_POLICIES)) {

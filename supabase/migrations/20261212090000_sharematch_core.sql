@@ -1,5 +1,4 @@
 -- ShareMatch core: user profiles, categories and listings.
--- The film demo tables (items, interactions) stay in place; new work uses listings.
 -- A listing is either a physical item for rent or a small local service.
 
 create table if not exists public.users (

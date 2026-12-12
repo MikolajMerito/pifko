@@ -2,15 +2,17 @@ import cors from "cors"
 import express from "express"
 
 import { createRequireUser } from "./auth.js"
-import { COLLECTION, MODEL } from "./clients.js"
-import { validateListing } from "./listing-input.js"
+import { availabilityRangeProblems, validateListing } from "./listing-input.js"
 import { createListing, getListing, updateListing } from "./listings.js"
 import { searchListings } from "./listing-search.js"
 import { recommendListings } from "./listing-recommendations.js"
-import { createReservation, validateReservationInput } from "./reservations.js"
-import { QUERY_PREFIX, toItem } from "./points.js"
-import { fetchPopular } from "./popular.js"
-import { dropRated, ratedItemIds, splitInteractions } from "./recommend.js"
+import {
+  availabilityProblems,
+  cancelReservation,
+  createReservation,
+  hasReservationConflict,
+  validateReservationInput,
+} from "./reservations.js"
 
 const MAX_LIMIT = 50
 
@@ -22,7 +24,7 @@ function readLimit(raw, fallback = 10) {
   return Number.isInteger(value) && value >= 1 && value <= MAX_LIMIT ? value : null
 }
 
-// /items/abc must not turn into NaN and travel to Qdrant.
+// An id that is not a positive integer must not travel to Supabase or Qdrant.
 function readItemId(raw) {
   const value = Number(raw)
   return Number.isInteger(value) && value > 0 ? value : null
@@ -38,109 +40,6 @@ export function createApp({ supabase, qdrant }) {
 
   app.get("/health", (req, res) => {
     res.json({ ok: true })
-  })
-
-  app.get("/recommendations", createRequireUser(supabase), async (req, res, next) => {
-    try {
-      const limit = readLimit(req.query.limit)
-      if (limit === null) {
-        res.status(400).json({ error: "invalid_limit" })
-        return
-      }
-
-      const { data: rated, error } = await supabase
-        .from("interactions")
-        .select("item_id, value")
-        .eq("user_id", req.user.id)
-      if (error) {
-        res.status(500).json({ error: "ratings_unavailable" })
-        return
-      }
-
-      const { positive, negative } = splitInteractions(rated ?? [])
-      const ratedIds = ratedItemIds(rated ?? [])
-      const category = req.query.category === undefined ? null : String(req.query.category)
-
-      if (positive.length === 0) {
-        // Cold start: nothing to recommend from, so show the most liked items,
-        // still honouring the category filter and the user's own ratings.
-        res.json({
-          source: "popular",
-          items: await fetchPopular(supabase, ratedIds, limit, category),
-        })
-        return
-      }
-
-      const result = await qdrant.query(COLLECTION, {
-        query: { recommend: { positive, negative, strategy: "average_vector" } },
-        filter: {
-          // Defence in depth: already rated items never come back.
-          must_not: [{ has_id: [...ratedIds] }],
-          ...(category ? { must: [{ key: "category", match: { value: category } }] } : {}),
-        },
-        limit,
-        with_payload: true,
-      })
-
-      res.json({ source: "qdrant", items: dropRated(result.points, ratedIds).map(toItem) })
-    } catch (error) {
-      next(error)
-    }
-  })
-
-  // "Podobne": nearest neighbours of an existing point. The point itself is
-  // excluded, so the screen never repeats the item you opened.
-  app.get("/items/:id/similar", async (req, res, next) => {
-    try {
-      const id = readItemId(req.params.id)
-      if (id === null) {
-        res.status(400).json({ error: "invalid_item_id" })
-        return
-      }
-      const limit = readLimit(req.query.limit, 5)
-      if (limit === null) {
-        res.status(400).json({ error: "invalid_limit" })
-        return
-      }
-
-      const result = await qdrant.query(COLLECTION, {
-        query: id,
-        filter: { must_not: [{ has_id: [id] }] },
-        limit,
-        with_payload: true,
-      })
-
-      res.json({ items: result.points.map(toItem) })
-    } catch (error) {
-      next(error)
-    }
-  })
-
-  // Semantic search: Qdrant embeds the text through Cloud Inference. E5 models
-  // want "query: " on searches, just as documents get "passage: " during sync.
-  app.get("/search", async (req, res, next) => {
-    try {
-      const text = String(req.query.q ?? "").trim()
-      if (!text) {
-        res.json({ items: [] })
-        return
-      }
-      const limit = readLimit(req.query.limit)
-      if (limit === null) {
-        res.status(400).json({ error: "invalid_limit" })
-        return
-      }
-
-      const result = await qdrant.query(COLLECTION, {
-        query: { text: `${QUERY_PREFIX}${text}`, model: MODEL },
-        limit,
-        with_payload: true,
-      })
-
-      res.json({ items: result.points.map(toItem) })
-    } catch (error) {
-      next(error)
-    }
   })
 
   // Creating a listing also creates its embedding, so it is searchable at once.
@@ -180,8 +79,9 @@ export function createApp({ supabase, qdrant }) {
       }
 
       const { problems, value } = validateListing(req.body, { partial: true })
-      if (problems.length > 0) {
-        res.status(400).json({ error: "invalid_listing", problems })
+      const rangeProblems = availabilityRangeProblems(existing, value)
+      if (problems.length > 0 || rangeProblems.length > 0) {
+        res.status(400).json({ error: "invalid_listing", problems: [...problems, ...rangeProblems] })
         return
       }
 
@@ -248,6 +148,8 @@ export function createApp({ supabase, qdrant }) {
         return
       }
 
+      const startDate = req.body.start_date
+      const endDate = req.body.end_date
       const listing = await getListing(supabase, Number(req.body.listing_id))
       if (!listing) {
         res.status(404).json({ error: "not_found" })
@@ -262,13 +164,58 @@ export function createApp({ supabase, qdrant }) {
         return
       }
 
+      const unavailable = availabilityProblems(listing, startDate, endDate)
+      if (unavailable.length > 0) {
+        res.status(409).json({ error: "unavailable_dates", problems: unavailable })
+        return
+      }
+      if (await hasReservationConflict(supabase, listing.id, startDate, endDate)) {
+        res.status(409).json({ error: "date_conflict" })
+        return
+      }
+
       const reservation = await createReservation(supabase, {
         listing,
         requesterId: req.user.id,
-        startDate: req.body.start_date,
-        endDate: req.body.end_date,
+        startDate,
+        endDate,
       })
       res.status(201).json({ reservation })
+    } catch (error) {
+      // Two requests can pass the precheck together; the exclusion constraint
+      // in the database is the final guard and surfaces as 23P01.
+      if (error?.code === "23P01") {
+        res.status(409).json({ error: "date_conflict" })
+        return
+      }
+      next(error)
+    }
+  })
+
+  // Cancelling is only a status change. The requester or the listing owner may
+  // do it; pricing and ownership never come from the client.
+  app.patch("/reservations/:id/cancel", createRequireUser(supabase), async (req, res, next) => {
+    try {
+      const id = readItemId(req.params.id)
+      if (id === null) {
+        res.status(400).json({ error: "invalid_item_id" })
+        return
+      }
+
+      const result = await cancelReservation(supabase, { id, userId: req.user.id })
+      if (result.status === "not_found") {
+        res.status(404).json({ error: "not_found" })
+        return
+      }
+      if (result.status === "forbidden") {
+        res.status(403).json({ error: "forbidden" })
+        return
+      }
+      if (result.status === "invalid_status") {
+        res.status(409).json({ error: "invalid_reservation_status" })
+        return
+      }
+      res.json({ reservation: result.reservation })
     } catch (error) {
       next(error)
     }

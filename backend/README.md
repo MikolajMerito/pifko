@@ -1,18 +1,17 @@
-# Backend
+# ShareMatch backend
 
-Express API between the Expo app and the two data services. Supabase is the
-source of truth; Qdrant only ever sees a copy of the catalog plus the user's
-likes and dislikes.
+Express API between the Expo app and Supabase/Qdrant. Supabase is the source of
+truth; Qdrant holds the searchable copy of the catalog.
 
 ```text
-app --(login, catalog, ratings)--> Supabase
-app --(recommendations + Bearer token)--> this API --> Supabase (ratings)
-                                          |
-                                          +--> Qdrant (vectors, recommend)
+app --(login, catalog, views)--> Supabase
+app --(search, recommendations, writes + Bearer token)--> this API --> Supabase
+                                                                  |
+                                                                  +--> Qdrant
 ```
 
-The Supabase secret key and the Qdrant API key live here only. The app uses the
-publishable key, and RLS limits what it can touch.
+The Supabase secret key and the Qdrant API key live only here. The app uses the
+publishable key, and RLS limits what it can read or write.
 
 ## Scripts
 
@@ -23,9 +22,10 @@ Run from the repository root.
 | `npm --prefix backend run dev` | Starts the API with `--watch` on port 3000 |
 | `npm --prefix backend run check` | Syntax check of every `src/` file |
 | `npm --prefix backend test` | All tests (`node --test`) |
+| `npm --prefix backend run seed:listings` | Creates demo users, profiles and 80 listings, then syncs Qdrant |
+| `npm --prefix backend run catalog:sql` | Regenerates `supabase/data/refresh-demo-catalog.sql` from the catalog |
+| `npm --prefix backend run sync:listings` | Copies `listings` into Qdrant and creates indexes |
 | `npm --prefix backend run db:check` | Read-only comparison of the live Supabase schema with the migrations |
-| `npm --prefix backend run sync` | Copies `items` into Qdrant: creates the collection, indexes `category`, upserts in batches |
-| `npm --prefix backend run smoke` | Live end-to-end test against a running API: test user, sign-in, cold start, three likes, recommendations |
 
 ## Environment
 
@@ -36,9 +36,10 @@ Run from the repository root.
 | `SUPABASE_URL` | Project URL |
 | `SUPABASE_SECRET_KEY` | Secret key, bypasses RLS. Backend only |
 | `SUPABASE_DB_URL` | Postgres connection string, used only by `db:check` |
-| `QDRANT_URL` | Cluster URL, needed for recommendations and sync |
+| `QDRANT_URL` | Cluster URL |
 | `QDRANT_API_KEY` | Cluster API key |
 | `PORT` | API port, defaults to 3000 |
+| `SEED_PASSWORD` | Password for the demo accounts created by the seed |
 
 ## Files
 
@@ -48,19 +49,28 @@ Run from the repository root.
 | `app.js` | Routes, validation, error and 404 handlers |
 | `auth.js` | Bearer token verification, attaches `req.user` |
 | `clients.js` | Supabase and Qdrant clients from the environment |
-| `points.js` | Embedding model, dimensions, prefixes, `toPoint()`, `toItem()` |
-| `recommend.js` | Pure helpers: split likes/dislikes, drop rated items |
-| `popular.js` | Cold start: rank by like count, fall back to first items |
-| `check-db.js` | Thin DB script: gathers rows, prints, sets the exit code |
-| `db-checks.js` | Pure schema audit used by `check-db.js` |
+| `listing-input.js` | Listing validation, including optional availability dates |
+| `listings.js` | Create, edit and Qdrant embedding/payload synchronization |
+| `listing-points.js` | Embedding text, vector model, filterable payload |
+| `points.js` | Embedding model, dimensions and E5 prefixes |
+| `sync-listings.js` | Copies the catalog into Qdrant and defines payload indexes |
+| `listing-search.js` | Semantic search and structured filters |
+| `listing-recommendations.js` | Recommendations from user history |
+| `reservations.js` | Price rules, date validation, conflicts, cancellation |
+| `check-db.js` | Thin DB script that gathers rows and prints the audit |
+| `db-checks.js` | Pure schema audit, including policies and ownership checks |
+| `collection.js` | Qdrant batching and collection creation/validation |
+| `scripts/catalog.js` | Demo owners and the 80-listing catalog (single source of truth) |
+| `scripts/seed-listings.mjs` | Creates users, then inserts/updates the catalog and syncs Qdrant |
+| `scripts/export-catalog-sql.mjs` | Generates the SQL refresh file from the catalog |
 
-Everything with rules in it is a pure function; the IO around it is thin. That is
-why the tests need no server, no token and no live Qdrant.
+Rules live in pure functions; the IO around them is thin. The route tests use
+small fakes, so they need no real token, Supabase project or Qdrant cluster.
 
 ## API
 
-Errors are JSON with a stable `error` code; the app decides how to phrase them
-in Polish.
+Errors are JSON with a stable `error` code; the app translates them into Polish.
+Field-level validation adds a `problems` array.
 
 ### `GET /health`
 
@@ -68,81 +78,102 @@ in Polish.
 { "ok": true }
 ```
 
-### `GET /recommendations`
+### `POST /listings`
 
 Headers: `Authorization: Bearer <Supabase access token>`.
 
-Query: `limit` (1–50, default 10), `category` (optional).
+Body: `title`, `description`, `type` (`item`/`service`), `category_id`, `price`,
+`price_unit` (`day`/`hour`/`fixed`), `city`, and optional `available_from` /
+`available_to` (`YYYY-MM-DD` or `null`).
 
-```json
-{
-  "source": "qdrant",
-  "items": [{ "id": 7, "score": 0.81, "title": "Matrix", "category": "Sci-Fi" }]
-}
-```
+Creates the row and its Qdrant vector in one request. If the vector cannot be
+written, the row is removed.
 
-Behaviour:
+### `PATCH /listings/:id`
 
-- No token or a token Supabase rejects → `401` with `missing_token` / `invalid_token`.
-- `limit=abc` or out of range → `400` with `invalid_limit`.
-- Ratings cannot be read → `500` with `ratings_unavailable`.
-- The user has at least one like → `source: "qdrant"`. Likes become `positive`,
-  dislikes become `negative`, strategy `average_vector`. Already rated ids are
-  excluded twice: in the Qdrant filter and in `dropRated()`.
-- The user has no likes → `source: "popular"`: items they have not rated, most liked first, honouring `category`. Items nobody liked fill the rest of the list, so the fallback never returns something the user disliked.
-- Any other failure → `500` with `internal`.
+Owner only. Accepts any of the create fields plus `status`
+(`available`/`unavailable`/`archived`). Title or description changes re-embed
+the listing; every other change updates the Qdrant payload without touching the
+vector. If Qdrant fails, the database row is restored.
 
-### `GET /items/:id/similar`
+### `GET /listings/search`
 
-Query: `limit` (1–50, default 5). No token required; the catalog is public.
+Query: `q` (optional natural language), `city`, `category_id`, `max_price`,
+`limit` (1–50, default 10). Without `q` it is a plain filtered catalog read.
 
-Nearest neighbours of the point with that id, excluding the point itself.
-`id` must be a positive integer, otherwise `400` with `invalid_item_id`.
+### `GET /listings/recommendations`
 
-### `GET /search?q=`
+Headers: token. Query: `limit` (1–50, default 10).
 
-Query: `q` (text), `limit` (1–50, default 10). No token required.
+Uses the recent listing history as positive examples in Qdrant. Users with no
+history get the most viewed listings (cold start). Unavailable listings and the
+user's own listings are excluded.
 
-Empty or whitespace-only `q` returns `{ "items": [] }` without calling Qdrant.
-Otherwise Qdrant Cloud Inference embeds the text with the same model as sync,
-prefixed `query: ` (E5 models distinguish queries from passages).
+### `POST /reservations`
+
+Headers: token.
+
+Body: `listing_id`, `start_date`, `end_date` (`YYYY-MM-DD`). The server computes
+the price and rejects:
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| `400` | `invalid_reservation` | Malformed id or dates |
+| `403` | `own_listing` | The requester owns the listing |
+| `404` | `not_found` | Missing listing |
+| `409` | `unavailable` | Listing is paused or archived |
+| `409` | `unavailable_dates` | Past dates or outside the listing's availability |
+| `409` | `date_conflict` | An active reservation overlaps those dates |
+
+The overlap precheck gives a friendly response; a database exclusion constraint
+is the race-safe final guard and is mapped to `date_conflict` too.
+
+### `PATCH /reservations/:id/cancel`
+
+Headers: token. The requester or the listing owner may cancel a pending or
+confirmed reservation. Returns the updated row.
 
 ## Tests
 
-`npm --prefix backend test`, Node's built-in runner, no framework.
+`npm --prefix backend test` uses Node's built-in runner, no framework.
 
 | File | What it covers |
 | --- | --- |
-| `auth.test.js` | Token parsing, invalid tokens, Supabase failure → 500 |
-| `recommend.test.js` | Like/dislike splitting, exclusion of rated ids |
-| `points.test.js` | Point id, model, prefixes, payload contents |
-| `popular.test.js` | Ranking, exclusions, limits, stable tie order |
-| `recommendations.test.js` | Every route branch with fake Supabase and Qdrant |
-| `health.test.js` | `/health` and unknown routes |
-| `db-checks.test.js` | The schema audit, including column drift |
-| `seeds.test.js` | Seed files: counts, collisions, categories, description length |
-
-The fakes are deliberately small: they mimic only the calls the code makes.
+| `auth.test.js` | Token parsing, invalid tokens, Supabase failure |
+| `listings.test.js` | Create/edit, embeddings, payload sync, rollback |
+| `listing-points.test.js` | Point id, model, prefixes, payload contents |
+| `listing-search.test.js` | Search filters, score order, empty results |
+| `listing-recommendations.test.js` | History, cold start, exclusions |
+| `reservations.test.js` | Prices, dates, conflicts, cancellation, history |
+| `collection.test.js` | Qdrant batching, collection creation and dimension checks |
+| `db-checks.test.js` | Schema audit, policies and column drift |
 
 ## Database and seeds
 
-Migrations live in `supabase/migrations/` and are applied by a person through
-the SQL Editor, in filename order, **once**. Seeds are idempotent
-(`on conflict (title, year) do nothing`), but the schema migrations are not
-re-runnable: the rename in `...0003` would fail a second time, and the first
-seed file still refers to the column that migration renames. On a fresh
-database, run the whole chain in order.
+Migrations live in `supabase/migrations/` and are applied by a person, in
+filename order. They create only the ShareMatch schema: profiles, categories,
+listings, user history and reservations.
 
-Current chain:
+The hardening migration (`..._marketplace_hardening.sql`):
 
-| File | Effect |
-| --- | --- |
-| `...0000_items.sql` | `items` table, public read policy |
-| `...0001_interactions.sql` | Ratings, own-row policies, `updated_at` trigger |
-| `...0002_seed_items.sql` | First 40 films |
-| `...0003_items_description_category.sql` | `description`, `category`, `image_url` |
-| `...0004_seed_items_more.sql` | 30 more films with categories |
-| `...0005_seed_items_final.sql` | Another 30, catalog reaches 100 |
+- creates a profile row through a trigger on `auth.users` and backfills existing
+  accounts;
+- adds the availability range check;
+- adds the `btree_gist` exclusion constraint that prevents overlapping active
+  reservations;
+- revokes direct listing, reservation and profile writes from `anon` and
+  `authenticated`, so the rules in Express cannot be bypassed.
 
-After applying any of them, run `db:check`. Exit code 0 means the live schema
-matches the migrations.
+After applying it, run `npm --prefix backend run db:check`. Exit code `0` means
+the live schema matches the migrations.
+
+Demo data is not a schema migration. `scripts/seed-listings.mjs` creates the
+accounts and applies `scripts/catalog.js`. For an existing project, the generated
+`supabase/data/refresh-demo-catalog.sql` updates the same catalog through the SQL
+Editor. The seed syncs Qdrant itself at the end; after the SQL file, run
+`sync:listings`.
+
+If the Supabase project was created from an older version of this repository, it
+may still contain the unused `items` and `interactions` tables from an earlier
+demo. They are safe to remove with `supabase/optional/drop-legacy-demo.sql`; a
+fresh project never creates them.
