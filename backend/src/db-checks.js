@@ -6,22 +6,65 @@
 //   policies: { tablename, policyname, cmd, roles, qual, with_check }
 //   columns:  { tablename, columnname }
 
-export const REQUIRED_TABLES = ["items", "interactions"];
-
-export const EXPECTED_COLUMNS = {
-  items: ["id", "title", "year", "description", "category", "image_url", "created_at"],
-  interactions: ["user_id", "item_id", "value", "updated_at"],
+// Every table the migrations create. items/interactions belong to the film
+// demo; users/categories/listings are ShareMatch.
+export const TABLE_SPECS = {
+  items: {
+    columns: ["id", "title", "year", "description", "category", "image_url", "created_at"],
+    select: { roles: ["anon", "authenticated"], qual: "public" },
+    ownerColumn: null,
+  },
+  categories: {
+    columns: ["id", "name"],
+    select: { roles: ["anon", "authenticated"], qual: "public" },
+    ownerColumn: null,
+  },
+  interactions: {
+    columns: ["user_id", "item_id", "value", "updated_at"],
+    select: { roles: ["authenticated"], qual: "own" },
+    ownerColumn: "user_id",
+  },
+  users: {
+    columns: ["id", "email", "name", "city", "rating"],
+    // Profiles are readable by any signed-in user, but only the owner writes.
+    select: { roles: ["authenticated"], qual: "public" },
+    ownerColumn: "id",
+  },
+  listings: {
+    columns: [
+      "id",
+      "owner_id",
+      "category_id",
+      "type",
+      "title",
+      "description",
+      "price",
+      "price_unit",
+      "city",
+      "status",
+      "available_from",
+      "available_to",
+    ],
+    select: { roles: ["anon", "authenticated"], qual: "public" },
+    ownerColumn: "owner_id",
+  },
 };
 
-export const EXPECTED_POLICIES = {
-  items: [{ cmd: "SELECT", roles: ["anon", "authenticated"] }],
-  interactions: [
-    { cmd: "SELECT", roles: ["authenticated"] },
-    { cmd: "INSERT", roles: ["authenticated"] },
-    { cmd: "UPDATE", roles: ["authenticated"] },
-    { cmd: "DELETE", roles: ["authenticated"] },
-  ],
-};
+export const REQUIRED_TABLES = Object.keys(TABLE_SPECS);
+
+// SELECT for everyone, plus INSERT/UPDATE/DELETE for the owner when the table
+// has one. Read-only tables get no write policies at all.
+export const EXPECTED_POLICIES = Object.fromEntries(
+  Object.entries(TABLE_SPECS).map(([name, spec]) => [
+    name,
+    [
+      { cmd: "SELECT", roles: spec.select.roles },
+      ...(spec.ownerColumn
+        ? ["INSERT", "UPDATE", "DELETE"].map((cmd) => ({ cmd, roles: ["authenticated"] }))
+        : []),
+    ],
+  ]),
+);
 
 function roleList(roles) {
   return String(roles ?? "")
@@ -46,27 +89,33 @@ function isPublicRead(qual) {
 }
 
 // Ownership must be checked by the policy, not by the caller. Comparing the
-// normalized text would be brittle (Postgres rewrites the expression), so we
-// require the two things an ownership check needs.
-function isOwnRow(sql) {
+// exact text would be brittle (Postgres rewrites expressions), so we require
+// the three things an ownership check needs.
+function isOwnRow(sql, column) {
   const text = normalize(sql);
-  return text.includes("auth.uid()") && text.includes("user_id") && text.includes("=");
+  return text.includes("auth.uid()") && text.includes(column) && text.includes("=");
 }
 
 // Returns a problem string, or null when the policy is acceptable.
 function policyProblem(table, policy) {
-  if (table === "items") {
-    return isPublicRead(policy.qual) ? null : "items read policy is not public";
+  const spec = TABLE_SPECS[table];
+
+  if (policy.cmd === "SELECT") {
+    if (spec.select.qual === "public") {
+      return isPublicRead(policy.qual) ? null : `${table} read policy is not public`;
+    }
+    return isOwnRow(policy.qual, spec.ownerColumn)
+      ? null
+      : `SELECT policy on ${table} does not restrict rows to their owner`;
   }
 
-  const needsUsing = policy.cmd !== "INSERT";
-  const needsCheck = policy.cmd === "INSERT" || policy.cmd === "UPDATE";
+  if (!spec.ownerColumn) return `${policy.cmd} policy on ${table} should not exist`;
 
-  if (needsUsing && !isOwnRow(policy.qual)) {
-    return `${policy.cmd} policy on interactions does not restrict rows to their owner`;
+  if (policy.cmd !== "INSERT" && !isOwnRow(policy.qual, spec.ownerColumn)) {
+    return `${policy.cmd} policy on ${table} does not restrict rows to their owner`;
   }
-  if (needsCheck && !isOwnRow(policy.with_check)) {
-    return `${policy.cmd} policy on interactions does not check ownership of new rows`;
+  if (policy.cmd !== "DELETE" && !isOwnRow(policy.with_check, spec.ownerColumn)) {
+    return `${policy.cmd} policy on ${table} does not check ownership of new rows`;
   }
   return null;
 }
@@ -75,21 +124,18 @@ export function auditSchema({ tables = [], policies = [], columns = [] } = {}) {
   const problems = [];
   const notes = [];
 
-  for (const name of REQUIRED_TABLES) {
+  for (const [name, spec] of Object.entries(TABLE_SPECS)) {
     const table = tables.find((row) => row.tablename === name);
     if (!table) {
       problems.push(`public.${name} is missing`);
-    } else if (!table.rowsecurity) {
-      problems.push(`RLS is disabled on public.${name}`);
+      continue;
     }
-  }
+    if (!table.rowsecurity) problems.push(`RLS is disabled on public.${name}`);
 
-  for (const [name, expected] of Object.entries(EXPECTED_COLUMNS)) {
     const present = new Set(
       columns.filter((row) => row.tablename === name).map((row) => row.columnname),
     );
-    if (present.size === 0) continue; // table is already reported as missing
-    for (const column of expected) {
+    for (const column of spec.columns) {
       if (!present.has(column)) problems.push(`public.${name} has no column ${column}`);
     }
   }
@@ -112,7 +158,7 @@ export function auditSchema({ tables = [], policies = [], columns = [] } = {}) {
   }
 
   for (const row of policies) {
-    if (!Object.hasOwn(EXPECTED_POLICIES, row.tablename)) {
+    if (!Object.hasOwn(TABLE_SPECS, row.tablename)) {
       notes.push(`policy ${row.tablename}.${row.policyname} is not described by this script`);
       continue;
     }
