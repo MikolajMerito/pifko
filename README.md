@@ -90,7 +90,7 @@ of **Expo Go** without a custom native build.
 - **Screens:** `(tabs)/index.tsx` (Odkrywaj), `(tabs)/search.tsx` (Szukaj),
   `(tabs)/mine.tsx` (Moje oferty), `(tabs)/reservations.tsx` (Rezerwacje),
   `(tabs)/profile.tsx` (Profil), plus `listing/[id].tsx`, `listing/new.tsx` and
-  `listing/[id]/edit.tsx`.
+  `listing/edit/[id].tsx`.
 - **Data access:** the app talks to Supabase directly for login, the catalog and
   view history, and to Express for writes, search and recommendations.
 - **Shared code:** `app/src/lib/` contains the Supabase client, the API client,

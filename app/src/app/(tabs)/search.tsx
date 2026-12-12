@@ -9,11 +9,11 @@ import { listCategories, searchListings, type Category, type Listing } from "@/l
 // Short examples a person can tap instead of inventing a query. They cover
 // different categories and match the demo catalog's wording.
 const HINTS = [
-  "wiertarka do betonu",
-  "namiot dla 4 osób",
-  "myjka do tarasu",
-  "pomoc przy przeprowadzce",
-  "projektor na wieczór filmowy",
+  "konsola na imprezę",
+  "gra dla dwóch osób",
+  "kierownica do wyścigów",
+  "naprawa pada",
+  "gogle VR bez komputera",
 ]
 
 export default function SearchScreen() {

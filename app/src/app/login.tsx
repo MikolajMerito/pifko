@@ -48,8 +48,8 @@ export default function LoginScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <Text style={styles.title}>ShareMatch</Text>
-          <Text style={styles.subtitle}>Wypożyczaj i wynajmuj rzeczy oraz usługi.</Text>
+          <Text style={styles.title}>Gaming_cos</Text>
+          <Text style={styles.subtitle}>Wypożyczaj i wynajmuj rzeczy oraz usługi gamingo.</Text>
 
           <TextInput
             placeholder="e-mail"
