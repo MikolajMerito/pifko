@@ -108,6 +108,10 @@ export async function searchListings(filters: SearchFilters): Promise<Listing[]>
   return data.items
 }
 
+export async function listRecommendations(): Promise<{ source: string; items: Listing[] }> {
+  return api<{ source: string; items: Listing[] }>("/listings/recommendations")
+}
+
 export async function getOwner(id: string): Promise<Owner | null> {
   const { data, error } = await supabase
     .from("users")

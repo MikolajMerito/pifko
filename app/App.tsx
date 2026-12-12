@@ -6,12 +6,13 @@ import type { Session } from "@supabase/supabase-js"
 import { supabase } from "./lib/supabase"
 import type { Listing } from "./lib/listings"
 import ListingDetails from "./screens/ListingDetails"
+import ForYouListings from "./screens/ForYouListings"
 import Login from "./screens/Login"
 import Marketplace from "./screens/Marketplace"
 import MyListings from "./screens/MyListings"
 import SearchListings from "./screens/SearchListings"
 
-type Tab = "marketplace" | "search" | "mine"
+type Tab = "marketplace" | "search" | "mine" | "forYou"
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -50,6 +51,7 @@ export default function App() {
       <View style={styles.tabs}>
         <Button title="Oferty" onPress={() => setTab("marketplace")} />
         <Button title="Szukaj" onPress={() => setTab("search")} />
+        <Button title="Dla Ciebie" onPress={() => setTab("forYou")} />
         <Button title="Moje oferty" onPress={() => setTab("mine")} />
         <Button title="Wyloguj" onPress={() => void supabase.auth.signOut()} />
       </View>
@@ -57,6 +59,8 @@ export default function App() {
         <Marketplace onSelect={setSelected} />
       ) : tab === "search" ? (
         <SearchListings onSelect={setSelected} />
+      ) : tab === "forYou" ? (
+        <ForYouListings onSelect={setSelected} />
       ) : (
         <MyListings />
       )}
