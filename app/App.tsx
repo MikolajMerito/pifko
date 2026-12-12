@@ -7,8 +7,9 @@ import { supabase } from "./lib/supabase"
 import Catalog from "./screens/Catalog"
 import ForYou from "./screens/ForYou"
 import Login from "./screens/Login"
+import Search from "./screens/Search"
 
-type Tab = "catalog" | "forYou"
+type Tab = "catalog" | "forYou" | "search"
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -42,9 +43,10 @@ export default function App() {
       <View style={styles.tabs}>
         <Button title="Katalog" onPress={() => setTab("catalog")} />
         <Button title="Dla Ciebie" onPress={() => setTab("forYou")} />
+        <Button title="Szukaj" onPress={() => setTab("search")} />
         <Button title="Wyloguj" onPress={() => void supabase.auth.signOut()} />
       </View>
-      {tab === "catalog" ? <Catalog /> : <ForYou />}
+      {tab === "catalog" ? <Catalog /> : tab === "forYou" ? <ForYou /> : <Search />}
     </SafeAreaView>
   )
 }

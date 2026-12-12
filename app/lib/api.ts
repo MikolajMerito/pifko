@@ -38,6 +38,13 @@ export async function listItems(): Promise<Item[]> {
   return data ?? []
 }
 
+// Semantic search: the API embeds the text, so results need not share any words
+// with the query.
+export async function searchItems(query: string): Promise<Item[]> {
+  const data = await api<{ items: Item[] }>(`/search?q=${encodeURIComponent(query)}`)
+  return data.items
+}
+
 // Ratings are written directly to Supabase; RLS allows only the user's own rows.
 export async function rate(itemId: number, value: 1 | -1) {
   const { data } = await supabase.auth.getSession()
