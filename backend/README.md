@@ -25,6 +25,7 @@ Run from the repository root.
 | `npm --prefix backend test` | All tests (`node --test`) |
 | `npm --prefix backend run db:check` | Read-only comparison of the live Supabase schema with the migrations |
 | `npm --prefix backend run sync` | Copies `items` into Qdrant: creates the collection, indexes `category`, upserts in batches |
+| `npm --prefix backend run smoke` | Live end-to-end test against a running API: test user, sign-in, cold start, three likes, recommendations |
 
 ## Environment
 
