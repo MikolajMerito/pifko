@@ -5,7 +5,7 @@ import { auditSchema } from "../src/db-checks.js"
 
 const OWN = (column) => `(select auth.uid()) = ${column}`
 
-const TABLES = ["items", "categories", "interactions", "users", "listings", "user_history"].map(
+const TABLES = ["items", "categories", "interactions", "users", "listings", "user_history", "reservations"].map(
   (tablename) => ({
     tablename,
     rowsecurity: true,
@@ -84,6 +84,22 @@ const POLICIES = [
     qual: null,
     with_check: OWN("user_id"),
   },
+  ...["SELECT", "UPDATE"].map((cmd) => ({
+    tablename: "reservations",
+    policyname: `reservations_parties_${cmd === "SELECT" ? "read" : "update"}`,
+    cmd,
+    roles: "authenticated",
+    qual: OWN("requester_id"),
+    with_check: cmd === "UPDATE" ? OWN("requester_id") : null,
+  })),
+  {
+    tablename: "reservations",
+    policyname: "reservations_own_insert",
+    cmd: "INSERT",
+    roles: "authenticated",
+    qual: null,
+    with_check: OWN("requester_id"),
+  },
 ]
 
 const COLUMNS = [
@@ -116,6 +132,9 @@ const COLUMNS = [
     tablename: "user_history",
     columnname,
   })),
+  ...["id", "listing_id", "requester_id", "start_date", "end_date", "price", "status"].map(
+    (columnname) => ({ tablename: "reservations", columnname }),
+  ),
 ]
 
 const GOOD = { tables: TABLES, policies: POLICIES, columns: COLUMNS }

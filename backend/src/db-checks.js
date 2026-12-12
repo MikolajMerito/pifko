@@ -52,8 +52,16 @@ export const TABLE_SPECS = {
     columns: ["id", "user_id", "listing_id", "action", "created_at"],
     select: { roles: ["authenticated"], qual: "own" },
     ownerColumn: "user_id",
-    // History is written once and never edited, so no update/delete policies.
-    appendOnly: true,
+    // History is written once and never edited.
+    writeCommands: ["INSERT"],
+  },
+  reservations: {
+    columns: ["id", "listing_id", "requester_id", "start_date", "end_date", "price", "status"],
+    select: { roles: ["authenticated"], qual: "own" },
+    // Requester owns the row; the listing owner is covered by the same policy.
+    // Confirm and cancel are updates, rows are never deleted.
+    ownerColumn: "requester_id",
+    writeCommands: ["INSERT", "UPDATE"],
   },
 };
 
@@ -67,7 +75,7 @@ export const EXPECTED_POLICIES = Object.fromEntries(
     [
       { cmd: "SELECT", roles: spec.select.roles },
       ...(spec.ownerColumn
-        ? (spec.appendOnly ? ["INSERT"] : ["INSERT", "UPDATE", "DELETE"]).map((cmd) => ({
+        ? (spec.writeCommands ?? ["INSERT", "UPDATE", "DELETE"]).map((cmd) => ({
             cmd,
             roles: ["authenticated"],
           }))

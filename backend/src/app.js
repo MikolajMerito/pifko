@@ -7,6 +7,7 @@ import { validateListing } from "./listing-input.js"
 import { createListing, getListing, updateListing } from "./listings.js"
 import { searchListings } from "./listing-search.js"
 import { recommendListings } from "./listing-recommendations.js"
+import { createReservation, validateReservationInput } from "./reservations.js"
 import { QUERY_PREFIX, toItem } from "./points.js"
 import { fetchPopular } from "./popular.js"
 import { dropRated, ratedItemIds, splitInteractions } from "./recommend.js"
@@ -232,6 +233,42 @@ export function createApp({ supabase, qdrant }) {
 
       const result = await recommendListings(supabase, qdrant, { userId: req.user.id, limit })
       res.json(result)
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  // Booking: dates are validated, price is computed on the server, and the
+  // listing must be available and belong to someone else.
+  app.post("/reservations", createRequireUser(supabase), async (req, res, next) => {
+    try {
+      const problems = validateReservationInput(req.body ?? {})
+      if (problems.length > 0) {
+        res.status(400).json({ error: "invalid_reservation", problems })
+        return
+      }
+
+      const listing = await getListing(supabase, Number(req.body.listing_id))
+      if (!listing) {
+        res.status(404).json({ error: "not_found" })
+        return
+      }
+      if (listing.owner_id === req.user.id) {
+        res.status(403).json({ error: "own_listing" })
+        return
+      }
+      if (listing.status !== "available") {
+        res.status(409).json({ error: "unavailable" })
+        return
+      }
+
+      const reservation = await createReservation(supabase, {
+        listing,
+        requesterId: req.user.id,
+        startDate: req.body.start_date,
+        endDate: req.body.end_date,
+      })
+      res.status(201).json({ reservation })
     } catch (error) {
       next(error)
     }
