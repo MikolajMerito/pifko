@@ -10,9 +10,10 @@ import ForYouListings from "./screens/ForYouListings"
 import Login from "./screens/Login"
 import Marketplace from "./screens/Marketplace"
 import MyListings from "./screens/MyListings"
+import MyReservations from "./screens/MyReservations"
 import SearchListings from "./screens/SearchListings"
 
-type Tab = "marketplace" | "search" | "mine" | "forYou"
+type Tab = "marketplace" | "search" | "mine" | "forYou" | "reservations"
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -53,6 +54,7 @@ export default function App() {
         <Button title="Szukaj" onPress={() => setTab("search")} />
         <Button title="Dla Ciebie" onPress={() => setTab("forYou")} />
         <Button title="Moje oferty" onPress={() => setTab("mine")} />
+        <Button title="Rezerwacje" onPress={() => setTab("reservations")} />
         <Button title="Wyloguj" onPress={() => void supabase.auth.signOut()} />
       </View>
       {tab === "marketplace" ? (
@@ -61,6 +63,8 @@ export default function App() {
         <SearchListings onSelect={setSelected} />
       ) : tab === "forYou" ? (
         <ForYouListings onSelect={setSelected} />
+      ) : tab === "reservations" ? (
+        <MyReservations />
       ) : (
         <MyListings />
       )}

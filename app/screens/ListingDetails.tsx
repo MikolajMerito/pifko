@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Button, ScrollView, StyleSheet, Text } from "react-native"
+import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native"
 
 import {
   getOwner,
@@ -11,6 +11,7 @@ import {
   type Listing,
   type Owner,
 } from "../lib/listings"
+import { createReservation, priceFor } from "../lib/reservations"
 
 type Props = {
   listing: Listing
@@ -20,6 +21,29 @@ type Props = {
 export default function ListingDetails({ listing, onBack }: Props) {
   const [owner, setOwner] = useState<Owner | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
+  const [startDate, setStartDate] = useState("")
+  const [endDate, setEndDate] = useState("")
+  const [booking, setBooking] = useState(false)
+  const [message, setMessage] = useState("")
+
+  const price = priceFor(listing, startDate, endDate)
+
+  async function book() {
+    setMessage("")
+    setBooking(true)
+    try {
+      const reservation = await createReservation({
+        listingId: listing.id,
+        startDate,
+        endDate,
+      })
+      setMessage(`Rezerwacja #${reservation.id} złożona. Cena: ${reservation.price} zł.`)
+    } catch {
+      setMessage("Nie udało się złożyć rezerwacji. Sprawdź daty i spróbuj ponownie.")
+    } finally {
+      setBooking(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -69,6 +93,25 @@ export default function ListingDetails({ listing, onBack }: Props) {
 
       <Text style={styles.section}>Dostępność</Text>
       <Text>{listing.status === "available" ? `Dostępne, ${available}` : "Obecnie niedostępne"}</Text>
+
+      <Text style={styles.section}>Rezerwacja</Text>
+      <TextInput
+        placeholder="od (RRRR-MM-DD)"
+        value={startDate}
+        onChangeText={setStartDate}
+        style={styles.input}
+      />
+      <TextInput
+        placeholder="do (RRRR-MM-DD)"
+        value={endDate}
+        onChangeText={setEndDate}
+        style={styles.input}
+      />
+      {price !== null ? <Text>Do zapłaty: {price} zł</Text> : null}
+      <View style={styles.bookButton}>
+        <Button title="Zarezerwuj" disabled={booking || price === null} onPress={() => void book()} />
+      </View>
+      {message ? <Text style={styles.message}>{message}</Text> : null}
     </ScrollView>
   )
 }
@@ -80,4 +123,7 @@ const styles = StyleSheet.create({
   price: { fontSize: 18, fontWeight: "600", marginTop: 4 },
   section: { fontWeight: "600", marginTop: 16 },
   description: { color: "#333", lineHeight: 20 },
+  input: { borderWidth: 1, borderColor: "#ccc", borderRadius: 6, padding: 10 },
+  bookButton: { marginTop: 8 },
+  message: { color: "#a00", marginTop: 8 },
 })

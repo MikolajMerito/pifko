@@ -10,7 +10,14 @@ export type Reservation = {
   end_date: string
   price: number
   status: "pending" | "confirmed" | "cancelled"
-  listings?: { title: string } | null
+  // PostgREST types a to-one join as an array even when it returns an object.
+  listings?: { title: string } | { title: string }[] | null
+}
+
+export function reservationTitle(reservation: Reservation): string {
+  const relation = reservation.listings
+  if (Array.isArray(relation)) return relation[0]?.title ?? `Oferta #${reservation.listing_id}`
+  return relation?.title ?? `Oferta #${reservation.listing_id}`
 }
 
 export function daysBetween(startDate: string, endDate: string) {
