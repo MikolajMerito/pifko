@@ -13,6 +13,7 @@
 
 - `npm --prefix backend run dev` starts the API.
 - `npx expo start` inside `app/` shows the QR code for Expo Go.
+- The project targets **Expo SDK 58**. If Expo Go says the project is incompatible, the phone's Expo Go is on a different SDK: update Expo Go, or align `expo` in `app/package.json` with `npx expo install --fix`.
 - In OpenCode, ask the agent to run the `validate` skill before you commit, and use the `review` agent on your changes before merging.
 
 ## Verify the database
