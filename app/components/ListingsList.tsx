@@ -1,26 +1,26 @@
 import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native"
 
-import type { Item } from "../lib/api"
-import ItemRow from "./ItemRow"
+import type { Category, Listing } from "../lib/listings"
+import ListingRow from "./ListingRow"
 
 type Props = {
-  items: Item[]
+  listings: Listing[]
+  categories: Category[]
   loading: boolean
   error: string
   header?: string
   emptyText: string
   onRefresh: () => void
-  onRate: (id: number, value: 1 | -1) => Promise<void>
 }
 
-// Shared list for the catalog and for recommendations: loading, error and empty
-// states live here so neither screen can forget them.
-export default function ItemList({ items, loading, error, header, emptyText, onRefresh, onRate }: Props) {
+// Shared list for marketplace and search results: loading, error and empty
+// states live here so no screen forgets them.
+export default function ListingsList({ listings, categories, loading, error, header, emptyText, onRefresh }: Props) {
   return (
     <FlatList
-      data={items}
+      data={listings}
       keyExtractor={(item) => String(item.id)}
-      renderItem={({ item }) => <ItemRow item={item} onRate={onRate} />}
+      renderItem={({ item }) => <ListingRow listing={item} categories={categories} />}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} />}
       ListHeaderComponent={
         <View>
