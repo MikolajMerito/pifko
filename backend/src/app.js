@@ -3,6 +3,8 @@ import express from "express"
 
 import { createRequireUser } from "./auth.js"
 import { COLLECTION, MODEL } from "./clients.js"
+import { validateListing } from "./listing-input.js"
+import { createListing, getListing, updateListing } from "./listings.js"
 import { QUERY_PREFIX, toItem } from "./points.js"
 import { fetchPopular } from "./popular.js"
 import { dropRated, ratedItemIds, splitInteractions } from "./recommend.js"
@@ -133,6 +135,55 @@ export function createApp({ supabase, qdrant }) {
       })
 
       res.json({ items: result.points.map(toItem) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  // Creating a listing also creates its embedding, so it is searchable at once.
+  app.post("/listings", createRequireUser(supabase), async (req, res, next) => {
+    try {
+      const { problems, value } = validateListing(req.body)
+      if (problems.length > 0) {
+        res.status(400).json({ error: "invalid_listing", problems })
+        return
+      }
+
+      const listing = await createListing(supabase, qdrant, req.user.id, value)
+      res.status(201).json({ listing })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  // Only the owner may edit. The backend uses the secret key, which bypasses
+  // RLS, so ownership is checked here explicitly.
+  app.patch("/listings/:id", createRequireUser(supabase), async (req, res, next) => {
+    try {
+      const id = readItemId(req.params.id)
+      if (id === null) {
+        res.status(400).json({ error: "invalid_item_id" })
+        return
+      }
+
+      const existing = await getListing(supabase, id)
+      if (!existing) {
+        res.status(404).json({ error: "not_found" })
+        return
+      }
+      if (existing.owner_id !== req.user.id) {
+        res.status(403).json({ error: "forbidden" })
+        return
+      }
+
+      const { problems, value } = validateListing(req.body, { partial: true })
+      if (problems.length > 0) {
+        res.status(400).json({ error: "invalid_listing", problems })
+        return
+      }
+
+      const listing = await updateListing(supabase, qdrant, existing, value)
+      res.json({ listing })
     } catch (error) {
       next(error)
     }

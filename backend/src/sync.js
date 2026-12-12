@@ -14,7 +14,11 @@ export function chunk(list, size) {
 // Creates the collection when missing, and refuses to write into one whose
 // vector size does not match the embedding model. A size mismatch means the
 // collection has to be deleted and synced again, not "fixed" in place.
-export async function ensureCollection(qdrant, collection = COLLECTION) {
+export async function ensureCollection(
+  qdrant,
+  collection = COLLECTION,
+  indexes = [{ field_name: "category", field_schema: "keyword" }],
+) {
   const { exists } = await qdrant.collectionExists(collection)
 
   if (!exists) {
@@ -32,11 +36,9 @@ export async function ensureCollection(qdrant, collection = COLLECTION) {
     )
   }
 
-  // The app filters and groups by category.
-  await qdrant.createPayloadIndex(collection, {
-    field_name: "category",
-    field_schema: "keyword",
-  })
+  for (const index of indexes) {
+    await qdrant.createPayloadIndex(collection, index)
+  }
 }
 
 export async function main() {

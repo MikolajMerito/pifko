@@ -7,7 +7,11 @@ import { chunk, ensureCollection } from "./sync.js"
 const COLUMNS = "id, owner_id, category_id, type, title, description, price, price_unit, city, status"
 
 export async function syncListings(supabase, qdrant) {
-  await ensureCollection(qdrant, LISTINGS_COLLECTION)
+  // Structured filters use category_id and city, not the film "category" field.
+  await ensureCollection(qdrant, LISTINGS_COLLECTION, [
+    { field_name: "category_id", field_schema: "integer" },
+    { field_name: "city", field_schema: "keyword" },
+  ])
 
   const { data: listings, error } = await supabase.from("listings").select(COLUMNS).order("id")
   if (error) throw error
