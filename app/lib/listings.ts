@@ -49,6 +49,43 @@ export async function listListings(): Promise<Listing[]> {
   return data ?? []
 }
 
+export type ListingInput = {
+  title: string
+  description: string
+  type: "item" | "service"
+  category_id: number
+  price: number
+  price_unit: "day" | "hour" | "fixed"
+  city: string
+}
+
+// The backend creates the embedding in the same request, so a listing saved
+// here is immediately searchable.
+export async function createListing(input: ListingInput): Promise<Listing> {
+  const data = await api<{ listing: Listing }>("/listings", { method: "POST", body: input })
+  return data.listing
+}
+
+export async function updateListing(id: number, patch: Partial<ListingInput> & { status?: string }) {
+  const data = await api<{ listing: Listing }>(`/listings/${id}`, { method: "PATCH", body: patch })
+  return data.listing
+}
+
+export async function listMyListings(): Promise<Listing[]> {
+  const { data: session } = await supabase.auth.getSession()
+  const userId = session.session?.user.id
+  if (!userId) throw new Error("no-session")
+
+  const { data, error } = await supabase
+    .from("listings")
+    .select(COLUMNS)
+    .eq("owner_id", userId)
+    .order("id")
+
+  if (error) throw error
+  return data ?? []
+}
+
 export type SearchFilters = {
   q?: string
   city?: string

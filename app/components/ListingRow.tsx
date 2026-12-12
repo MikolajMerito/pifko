@@ -1,13 +1,16 @@
 import { StyleSheet, Text, View } from "react-native"
 
+import type { ReactNode } from "react"
+
 import { TYPE_LABEL, UNIT_LABEL, type Category, type Listing } from "../lib/listings"
 
 type Props = {
   listing: Listing
   categories: Category[]
+  actions?: ReactNode
 }
 
-export default function ListingRow({ listing, categories }: Props) {
+export default function ListingRow({ listing, categories, actions }: Props) {
   const category = categories.find((entry) => entry.id === listing.category_id)
 
   return (
@@ -25,6 +28,7 @@ export default function ListingRow({ listing, categories }: Props) {
       {listing.score != null ? (
         <Text style={styles.score}>podobieństwo {listing.score.toFixed(2)}</Text>
       ) : null}
+      {actions}
     </View>
   )
 }

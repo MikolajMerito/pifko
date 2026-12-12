@@ -1,5 +1,7 @@
 import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native"
 
+import type { ReactNode } from "react"
+
 import type { Category, Listing } from "../lib/listings"
 import ListingRow from "./ListingRow"
 
@@ -11,16 +13,19 @@ type Props = {
   header?: string
   emptyText: string
   onRefresh: () => void
+  renderActions?: (listing: Listing) => ReactNode
 }
 
 // Shared list for marketplace and search results: loading, error and empty
 // states live here so no screen forgets them.
-export default function ListingsList({ listings, categories, loading, error, header, emptyText, onRefresh }: Props) {
+export default function ListingsList({ listings, categories, loading, error, header, emptyText, onRefresh, renderActions }: Props) {
   return (
     <FlatList
       data={listings}
       keyExtractor={(item) => String(item.id)}
-      renderItem={({ item }) => <ListingRow listing={item} categories={categories} />}
+      renderItem={({ item }) => (
+        <ListingRow listing={item} categories={categories} actions={renderActions?.(item)} />
+      )}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} />}
       ListHeaderComponent={
         <View>
