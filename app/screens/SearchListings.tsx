@@ -4,7 +4,7 @@ import { Button, StyleSheet, Text, TextInput, View } from "react-native"
 import ListingsList from "../components/ListingsList"
 import { listCategories, searchListings, type Category, type Listing } from "../lib/listings"
 
-export default function SearchListings() {
+export default function SearchListings({ onSelect }: { onSelect: (listing: Listing) => void }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [listings, setListings] = useState<Listing[]>([])
   const [query, setQuery] = useState("")
@@ -84,6 +84,7 @@ export default function SearchListings() {
         header={searched ? "Wyniki wyszukiwania" : undefined}
         emptyText={searched ? "Brak wyników. Zmień zapytanie lub filtry." : "Opisz, czego potrzebujesz, i naciśnij Szukaj."}
         onRefresh={() => void runSearch()}
+        onSelect={onSelect}
       />
     </View>
   )

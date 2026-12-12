@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react"
 import ListingsList from "../components/ListingsList"
 import { listCategories, listListings, type Category, type Listing } from "../lib/listings"
 
-export default function Marketplace() {
+export default function Marketplace({ onSelect }: { onSelect: (listing: Listing) => void }) {
   const [listings, setListings] = useState<Listing[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
@@ -36,6 +36,7 @@ export default function Marketplace() {
       header="Dostępne przedmioty i usługi w Twojej okolicy"
       emptyText="Brak dostępnych ofert."
       onRefresh={load}
+      onSelect={onSelect}
     />
   )
 }

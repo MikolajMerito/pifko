@@ -4,6 +4,8 @@ import { Button, SafeAreaView, StyleSheet, Text, View } from "react-native"
 import type { Session } from "@supabase/supabase-js"
 
 import { supabase } from "./lib/supabase"
+import type { Listing } from "./lib/listings"
+import ListingDetails from "./screens/ListingDetails"
 import Login from "./screens/Login"
 import Marketplace from "./screens/Marketplace"
 import MyListings from "./screens/MyListings"
@@ -15,6 +17,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
   const [tab, setTab] = useState<Tab>("marketplace")
+  const [selected, setSelected] = useState<Listing | null>(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -38,6 +41,10 @@ export default function App() {
 
   if (!session) return <Login />
 
+  if (selected) {
+    return <ListingDetails listing={selected} onBack={() => setSelected(null)} />
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.tabs}>
@@ -46,7 +53,13 @@ export default function App() {
         <Button title="Moje oferty" onPress={() => setTab("mine")} />
         <Button title="Wyloguj" onPress={() => void supabase.auth.signOut()} />
       </View>
-      {tab === "marketplace" ? <Marketplace /> : tab === "search" ? <SearchListings /> : <MyListings />}
+      {tab === "marketplace" ? (
+        <Marketplace onSelect={setSelected} />
+      ) : tab === "search" ? (
+        <SearchListings onSelect={setSelected} />
+      ) : (
+        <MyListings />
+      )}
     </SafeAreaView>
   )
 }

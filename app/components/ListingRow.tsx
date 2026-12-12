@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native"
+import { Pressable, StyleSheet, Text, View } from "react-native"
 
 import type { ReactNode } from "react"
 
@@ -8,12 +8,13 @@ type Props = {
   listing: Listing
   categories: Category[]
   actions?: ReactNode
+  onPress?: () => void
 }
 
-export default function ListingRow({ listing, categories, actions }: Props) {
+export default function ListingRow({ listing, categories, actions, onPress }: Props) {
   const category = categories.find((entry) => entry.id === listing.category_id)
 
-  return (
+  const content = (
     <View style={styles.row}>
       <Text style={styles.title}>{listing.title}</Text>
       <Text style={styles.meta}>
@@ -31,6 +32,9 @@ export default function ListingRow({ listing, categories, actions }: Props) {
       {actions}
     </View>
   )
+
+  if (onPress) return <Pressable onPress={onPress}>{content}</Pressable>
+  return content
 }
 
 const styles = StyleSheet.create({

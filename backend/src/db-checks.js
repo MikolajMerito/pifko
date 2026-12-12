@@ -48,6 +48,13 @@ export const TABLE_SPECS = {
     select: { roles: ["anon", "authenticated"], qual: "public" },
     ownerColumn: "owner_id",
   },
+  user_history: {
+    columns: ["id", "user_id", "listing_id", "action", "created_at"],
+    select: { roles: ["authenticated"], qual: "own" },
+    ownerColumn: "user_id",
+    // History is written once and never edited, so no update/delete policies.
+    appendOnly: true,
+  },
 };
 
 export const REQUIRED_TABLES = Object.keys(TABLE_SPECS);
@@ -60,7 +67,10 @@ export const EXPECTED_POLICIES = Object.fromEntries(
     [
       { cmd: "SELECT", roles: spec.select.roles },
       ...(spec.ownerColumn
-        ? ["INSERT", "UPDATE", "DELETE"].map((cmd) => ({ cmd, roles: ["authenticated"] }))
+        ? (spec.appendOnly ? ["INSERT"] : ["INSERT", "UPDATE", "DELETE"]).map((cmd) => ({
+            cmd,
+            roles: ["authenticated"],
+          }))
         : []),
     ],
   ]),

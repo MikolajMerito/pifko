@@ -5,10 +5,12 @@ import { auditSchema } from "../src/db-checks.js"
 
 const OWN = (column) => `(select auth.uid()) = ${column}`
 
-const TABLES = ["items", "categories", "interactions", "users", "listings"].map((tablename) => ({
-  tablename,
-  rowsecurity: true,
-}))
+const TABLES = ["items", "categories", "interactions", "users", "listings", "user_history"].map(
+  (tablename) => ({
+    tablename,
+    rowsecurity: true,
+  }),
+)
 
 function policiesFor(tablename, { selectRoles, selectQual, ownerColumn = null }) {
   const policies = [
@@ -66,6 +68,22 @@ const POLICIES = [
     selectQual: "true",
     ownerColumn: "owner_id",
   }),
+  {
+    tablename: "user_history",
+    policyname: "user_history_own_read",
+    cmd: "SELECT",
+    roles: "authenticated",
+    qual: OWN("user_id"),
+    with_check: null,
+  },
+  {
+    tablename: "user_history",
+    policyname: "user_history_own_insert",
+    cmd: "INSERT",
+    roles: "authenticated",
+    qual: null,
+    with_check: OWN("user_id"),
+  },
 ]
 
 const COLUMNS = [
@@ -94,6 +112,10 @@ const COLUMNS = [
     "available_from",
     "available_to",
   ].map((columnname) => ({ tablename: "listings", columnname })),
+  ...["id", "user_id", "listing_id", "action", "created_at"].map((columnname) => ({
+    tablename: "user_history",
+    columnname,
+  })),
 ]
 
 const GOOD = { tables: TABLES, policies: POLICIES, columns: COLUMNS }

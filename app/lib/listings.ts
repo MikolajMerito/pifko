@@ -12,12 +12,17 @@ export type Listing = {
   price_unit: "day" | "hour" | "fixed"
   city: string
   status: string
+  available_from?: string | null
+  available_to?: string | null
   score?: number
 }
 
+export type Owner = { id: string; name: string; city: string; rating: number }
+
 export type Category = { id: number; name: string }
 
-const COLUMNS = "id, owner_id, category_id, type, title, description, price, price_unit, city, status"
+const COLUMNS =
+  "id, owner_id, category_id, type, title, description, price, price_unit, city, status, available_from, available_to"
 
 export const UNIT_LABEL: Record<Listing["price_unit"], string> = {
   day: "za dzień",
@@ -86,8 +91,7 @@ export async function listMyListings(): Promise<Listing[]> {
   return data ?? []
 }
 
-export type SearchFilters = {
-  q?: string
+export type SearchFilters = {  q?: string
   city?: string
   categoryId?: number | null
   maxPrice?: number | null
@@ -102,4 +106,29 @@ export async function searchListings(filters: SearchFilters): Promise<Listing[]>
 
   const data = await api<{ items: Listing[] }>(`/listings/search?${params.toString()}`)
   return data.items
+}
+
+export async function getOwner(id: string): Promise<Owner | null> {
+  const { data, error } = await supabase
+    .from("users")
+    .select("id, name, city, rating")
+    .eq("id", id)
+    .maybeSingle()
+
+  if (error) throw error
+  return data
+}
+
+// Opening a listing is the signal recommendations are later built on. A failure
+// here must never block the details screen.
+export async function recordView(listingId: number) {
+  const { data: session } = await supabase.auth.getSession()
+  const userId = session.session?.user.id
+  if (!userId) return
+
+  const { error } = await supabase
+    .from("user_history")
+    .insert({ user_id: userId, listing_id: listingId, action: "view" })
+
+  if (error) throw error
 }
