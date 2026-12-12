@@ -5,6 +5,7 @@ import { createRequireUser } from "./auth.js"
 import { COLLECTION, MODEL } from "./clients.js"
 import { validateListing } from "./listing-input.js"
 import { createListing, getListing, updateListing } from "./listings.js"
+import { searchListings } from "./listing-search.js"
 import { QUERY_PREFIX, toItem } from "./points.js"
 import { fetchPopular } from "./popular.js"
 import { dropRated, ratedItemIds, splitInteractions } from "./recommend.js"
@@ -184,6 +185,36 @@ export function createApp({ supabase, qdrant }) {
 
       const listing = await updateListing(supabase, qdrant, existing, value)
       res.json({ listing })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  // Semantic search plus structured filters. Without q it is a filtered read.
+  app.get("/listings/search", async (req, res, next) => {
+    try {
+      const q = String(req.query.q ?? "").trim()
+      const city = String(req.query.city ?? "").trim() || null
+      const categoryId = req.query.category_id === undefined ? null : Number(req.query.category_id)
+      const maxPrice = req.query.max_price === undefined ? null : Number(req.query.max_price)
+
+      if (categoryId !== null && (!Number.isInteger(categoryId) || categoryId < 1)) {
+        res.status(400).json({ error: "invalid_filter" })
+        return
+      }
+      if (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice < 0)) {
+        res.status(400).json({ error: "invalid_filter" })
+        return
+      }
+
+      const limit = readLimit(req.query.limit)
+      if (limit === null) {
+        res.status(400).json({ error: "invalid_limit" })
+        return
+      }
+
+      const items = await searchListings(supabase, qdrant, { q, city, categoryId, maxPrice, limit })
+      res.json({ items })
     } catch (error) {
       next(error)
     }
