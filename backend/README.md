@@ -91,9 +91,20 @@ Behaviour:
 - The user has no likes → `source: "popular"`: items they have not rated, most liked first, honouring `category`. Items nobody liked fill the rest of the list, so the fallback never returns something the user disliked.
 - Any other failure → `500` with `internal`.
 
-### `GET /items/:id/similar` and `GET /search?q=`
+### `GET /items/:id/similar`
 
-Not implemented yet.
+Query: `limit` (1–50, default 5). No token required; the catalog is public.
+
+Nearest neighbours of the point with that id, excluding the point itself.
+`id` must be a positive integer, otherwise `400` with `invalid_item_id`.
+
+### `GET /search?q=`
+
+Query: `q` (text), `limit` (1–50, default 10). No token required.
+
+Empty or whitespace-only `q` returns `{ "items": [] }` without calling Qdrant.
+Otherwise Qdrant Cloud Inference embeds the text with the same model as sync,
+prefixed `query: ` (E5 models distinguish queries from passages).
 
 ## Tests
 

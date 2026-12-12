@@ -2,8 +2,8 @@ import cors from "cors"
 import express from "express"
 
 import { createRequireUser } from "./auth.js"
-import { COLLECTION } from "./clients.js"
-import { toItem } from "./points.js"
+import { COLLECTION, MODEL } from "./clients.js"
+import { QUERY_PREFIX, toItem } from "./points.js"
 import { fetchPopular } from "./popular.js"
 import { dropRated, ratedItemIds, splitInteractions } from "./recommend.js"
 
@@ -11,10 +11,16 @@ const MAX_LIMIT = 50
 
 // limit is optional but must be a small positive integer; anything else is a 400
 // instead of a surprise inside Qdrant.
-function readLimit(raw) {
-  if (raw === undefined) return 10
+function readLimit(raw, fallback = 10) {
+  if (raw === undefined) return fallback
   const value = Number(raw)
   return Number.isInteger(value) && value >= 1 && value <= MAX_LIMIT ? value : null
+}
+
+// /items/abc must not turn into NaN and travel to Qdrant.
+function readItemId(raw) {
+  const value = Number(raw)
+  return Number.isInteger(value) && value > 0 ? value : null
 }
 
 export function createApp({ supabase, qdrant }) {
@@ -72,6 +78,61 @@ export function createApp({ supabase, qdrant }) {
       })
 
       res.json({ source: "qdrant", items: dropRated(result.points, ratedIds).map(toItem) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  // "Podobne": nearest neighbours of an existing point. The point itself is
+  // excluded, so the screen never repeats the item you opened.
+  app.get("/items/:id/similar", async (req, res, next) => {
+    try {
+      const id = readItemId(req.params.id)
+      if (id === null) {
+        res.status(400).json({ error: "invalid_item_id" })
+        return
+      }
+      const limit = readLimit(req.query.limit, 5)
+      if (limit === null) {
+        res.status(400).json({ error: "invalid_limit" })
+        return
+      }
+
+      const result = await qdrant.query(COLLECTION, {
+        query: id,
+        filter: { must_not: [{ has_id: [id] }] },
+        limit,
+        with_payload: true,
+      })
+
+      res.json({ items: result.points.map(toItem) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  // Semantic search: Qdrant embeds the text through Cloud Inference. E5 models
+  // want "query: " on searches, just as documents get "passage: " during sync.
+  app.get("/search", async (req, res, next) => {
+    try {
+      const text = String(req.query.q ?? "").trim()
+      if (!text) {
+        res.json({ items: [] })
+        return
+      }
+      const limit = readLimit(req.query.limit)
+      if (limit === null) {
+        res.status(400).json({ error: "invalid_limit" })
+        return
+      }
+
+      const result = await qdrant.query(COLLECTION, {
+        query: { text: `${QUERY_PREFIX}${text}`, model: MODEL },
+        limit,
+        with_payload: true,
+      })
+
+      res.json({ items: result.points.map(toItem) })
     } catch (error) {
       next(error)
     }
